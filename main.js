@@ -32,7 +32,7 @@
     if (!el || !el.closest) return '';
     // the arena has its own cursor: the floating one when hovered, the ship while playing
     if (el.closest('.arena.ship-hover, .arena.is-open')) return 'gone';
-    if (el.closest('.badge')) return 'expand';
+    if (el.closest('.badge, [data-cursor="expand"]')) return 'expand';
     return '';
   }
   function setMode(m) {

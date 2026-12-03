@@ -3,3 +3,7 @@
 .tools/
 .wrangler/
 node_modules/
+metrics.private.json
+portfolio-private/
+figures.json
+# the vault is built locally with the real password; see tools/lock-portfolio.mjs

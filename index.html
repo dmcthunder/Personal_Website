@@ -91,6 +91,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@1,300&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="portfolio.css">
 </head>
 <body>
   <!-- Icon sprite: exported from Figma (Career_DiogoMaiaCaetano, node 2745:8103) -->
@@ -121,7 +122,7 @@
             <svg class="cta__icon" width="16" height="16" aria-hidden="true"><use href="#i-open"/></svg>
           </span>
         </a>
-        <a class="cta" href="https://drive.google.com/file/d/14qPH3ANQL8dysrcKLIsAA15_PM9UK4ti/view?usp=sharing" target="_blank" rel="noopener">
+        <a class="cta" href="#portfolio" data-portfolio aria-haspopup="dialog">
           <span class="cta__track">
             <svg class="cta__icon" width="16" height="16" aria-hidden="true"><use href="#i-gallery"/></svg>
             <span class="cta__label">Portfolio</span>
@@ -538,9 +539,53 @@
     <svg width="32" height="32"><use href="#i-expand"/></svg>
   </div>
 
+
+  <!-- Portfolio: portfolio.js asks for the password, then fills the story from the encrypted vault -->
+  <div class="modal pf" id="pf" role="dialog" aria-modal="true" aria-labelledby="pf-title" hidden>
+    <div class="pf__shell" tabindex="-1">
+      <header class="pf__bar">
+        <p class="pf__brand"><img src="assets/crown.gif" alt="" width="24" height="24">Portfolio <span>Selected work</span></p>
+        <nav class="pf__tabs" role="tablist" aria-label="Projects"></nav>
+        <button class="modal__close" type="button" data-pf-close aria-label="Close portfolio"><kbd>Esc</kbd><span class="only-fine">to close</span><span class="only-touch">Close</span></button>
+      </header>
+      <div class="pf__progress" aria-hidden="true"><span></span></div>
+      <div class="pf__scroll"><article class="pf__story"></article></div>
+
+      <div class="pf-layer pf-lock" hidden>
+        <div class="pf-layer__scrim" data-pf-dismiss></div>
+        <div class="pf-pass" role="dialog" aria-modal="true" aria-labelledby="pf-pass-title">
+          <span class="pf-pass__icon"></span>
+          <h4 id="pf-pass-title">This portfolio is private</h4>
+          <p>The work in it is under NDA. Enter the password Diogo shared with you to open it.</p>
+          <form>
+            <label class="pf-pass__field"><span class="sr-only">Password</span><input type="password" autocomplete="current-password" placeholder="Password" required><button class="pf-pass__go" type="submit">Open</button></label>
+          </form>
+          <p class="pf-pass__msg" aria-live="polite"></p>
+          <div class="pf-pass__foot">
+            <a href="mailto:diogomaiacaetano@icloud.com?subject=Portfolio%20password">Ask Diogo for access</a>
+            <button class="modal__close" type="button" data-pf-dismiss><kbd>Esc</kbd><span class="only-fine">to cancel</span><span class="only-touch">Cancel</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pf-layer pf-proto" hidden>
+        <div class="pf-layer__scrim" data-pf-dismiss></div>
+        <div class="pf-proto__panel" role="dialog" aria-modal="true" aria-label="Prototype">
+          <div class="pf-proto__bar">
+            <p></p>
+            <a class="cta cta--small pf-proto__ext" href="#" target="_blank" rel="noopener" hidden><span class="cta__track"><svg class="cta__icon" width="16" height="16" aria-hidden="true"><use href="#i-gallery"/></svg><span class="cta__label">Open in Figma</span><svg class="cta__icon" width="16" height="16" aria-hidden="true"><use href="#i-open"/></svg></span></a>
+            <button class="modal__close" type="button" data-pf-dismiss aria-label="Close prototype"><kbd>Esc</kbd><span class="only-fine">to close</span><span class="only-touch">Close</span></button>
+          </div>
+          <div class="pf-proto__stage"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="game.js"></script>
   <script src="main.js"></script>
   <script src="testimonials.js"></script>
   <script src="synth.js"></script>
+  <script src="portfolio.js"></script>
 </body>
 </html>

@@ -169,14 +169,18 @@
       const o = P[i].outcomes.find(o => !tiles.some(t => t.text === o));
       if (o && tiles.length < 6) tiles.push({ kind: 'note', l: P[i].name, text: o });
     });
-    const role = P[c.items[0]];
-    if (tiles.length < 6) tiles.push({ kind: 'note', l: 'Role', text: [role.role, role.platform, role.period].filter(Boolean).join(' · ') });
-    return `<section class="pf-bento" aria-label="Highlights">${tiles.slice(0, 6).map((t, n) => {
+    // fill whole rows of four: never leave a tile, or a hole, on its own
+    const set = tiles.slice(0, 6);
+    const cells = t => t.size === 'xl' ? 4 : t.size === 'wide' ? 2 : 1;
+    let r = set.reduce((a, t) => a + cells(t), 0) % 4;
+    for (let i = set.length - 1; r && i >= 0; i--) if (!set[i].size) { set[i].size = 'wide'; r = (r + 1) % 4; }
+    while (r && set.length) { const t = set.pop(); r = (r - cells(t) + 4) % 4; }
+    return `<section class="pf-bento" aria-label="Highlights">${set.map((t, n) => {
       const st = `style="--d:${n * 90}ms"`;
       if (t.kind === 'img') return zoomBtn(t.src, t.cap, `<img src="${esc(t.src)}" alt="" loading="lazy">${t.cap ? `<span class="pf-bento__cap">${esc(t.cap)}</span>` : ''}`, `pf-bento__tile is-img ${t.size ? 'is-' + t.size : ''}" ${st} data-reveal="`);
-      if (t.kind === 'stat') return `<div class="pf-bento__tile is-stat" ${st} data-reveal><span class="pf-metric__tag ${t.verified ? 'is-verified' : ''}">${t.verified ? 'Verified' : 'Estimated'}</span><b class="pf-bento__v" data-settle="${esc(t.v)}">${esc(t.v)}</b><span>${esc(t.l)}</span></div>`;
+      if (t.kind === 'stat') return `<div class="pf-bento__tile is-stat ${t.size ? 'is-' + t.size : ''}" ${st} data-reveal><span class="pf-metric__tag ${t.verified ? 'is-verified' : ''}">${t.verified ? 'Verified' : 'Estimated'}</span><b class="pf-bento__v" data-settle="${esc(t.v)}">${esc(t.v)}</b><span>${esc(t.l)}</span></div>`;
       if (t.kind === 'quote') return `<blockquote class="pf-bento__tile is-quote is-wide" ${st} data-reveal>“${esc(t.text)}”</blockquote>`;
-      return `<div class="pf-bento__tile is-note" ${st} data-reveal><small>${esc(t.l)}</small><p>${esc(t.text)}</p></div>`;
+      return `<div class="pf-bento__tile is-note ${t.size ? 'is-' + t.size : ''}" ${st} data-reveal><small>${esc(t.l)}</small><p>${esc(t.text)}</p></div>`;
     }).join('')}</section>`;
   }
 

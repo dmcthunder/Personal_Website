@@ -8,7 +8,7 @@
 //   figures.json     the real impact figures: { "<project id>": ["-38%", ...] }
 //   assets/portfolio/...  every screen the projects point at
 //
-// Every image path under assets/portfolio/ is inlined as a data URI, then the bundle is
+// Every image or video path under assets/portfolio/ is inlined as a data URI, then the bundle is
 // encrypted with AES-256-GCM (key from PBKDF2-SHA-256) into assets/portfolio/vault.enc.js.
 // Without the passphrase the published file is noise: no text, no screens, no figures.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -20,7 +20,7 @@ const password = process.env.PORTFOLIO_PASSWORD;
 if (!dir) { console.error('Usage: node tools/lock-portfolio.mjs <private dir> [out]'); process.exit(1); }
 if (!password) { console.error('Set PORTFOLIO_PASSWORD'); process.exit(1); }
 
-const MIME = { '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
+const MIME = { '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 let inlined = 0;
 const inline = v => {
   if (typeof v === 'string' && v.startsWith('assets/portfolio/')) {

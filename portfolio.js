@@ -129,7 +129,9 @@
     if (!p.image) return `<div class="pf-visual pf-visual--hero is-static ${p.light ? 'pf-light' : ''}" aria-hidden="true">${p.svg || ''}</div>`;
     const device = (p.imageFit || 'contain') === 'contain' && !p.imageBg;
     return `<button class="pf-visual pf-visual--hero ${p.light ? 'pf-light' : ''} ${device ? 'is-device' : ''} ${device && p.imageWide ? 'is-wide' : ''}" type="button" data-proto="${esc(p.id)}" data-cursor="expand" aria-label="Open the ${esc(p.name)} prototype">
-      <img class="pf-visual__img is-${p.imageFit || 'contain'}" src="${esc(p.image)}" alt="${esc(p.name)} product screens" ${p.imageBg ? `style="background:${esc(p.imageBg)}"` : ''}>
+      ${p.heroVideo
+        ? `<video class="pf-visual__img is-contain" src="${esc(p.heroVideo)}" muted loop playsinline autoplay preload="metadata" aria-label="${esc(p.name)} prototype, recorded" style="background:#0e0e0e"></video>`
+        : `<img class="pf-visual__img is-${p.imageFit || 'contain'}" src="${esc(p.image)}" alt="${esc(p.name)} product screens" ${p.imageBg ? `style="background:${esc(p.imageBg)}"` : ''}>`}
       <span class="pf-visual__play"><i>${ICON.play}</i>${has ? 'Open prototype' : 'Prototype coming soon'}</span>
     </button>`;
   }
@@ -196,6 +198,14 @@
           <p class="pf-ch__label">${label('Challenge')}</p>
           <p class="pf-challenge">${esc(p.challenge)}</p>
         </div>
+
+        ${p.videos && p.videos.length ? `<div class="pf-ch pf-ch--watch">
+          <p class="pf-ch__label" data-reveal>${label('Watch it')}</p>
+          <div class="pf-watch">${p.videos.map(v => `<figure class="pf-watch__item" data-reveal>
+            <video src="${esc(v.src)}" muted loop playsinline preload="metadata" aria-label="${esc(v.title)}"></video>
+            <figcaption><b>${esc(v.title)}</b>${v.text ? ` ${esc(v.text)}` : ''}</figcaption>
+          </figure>`).join('')}</div>
+        </div>` : ''}
 
         ${p.story && p.story.length ? `<div class="pf-ch pf-ch--story">
           <p class="pf-ch__label" data-reveal>${label('Case study')}</p>
@@ -329,6 +339,17 @@
     }), { root: scroller, threshold: 0.12 });
     story.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
     cleanups.push(() => io.disconnect());
+
+    // recorded prototypes play only while on screen (and never on their own with reduced motion)
+    const vio = new IntersectionObserver(es => es.forEach(e => {
+      const v = e.target;
+      if (e.isIntersecting && !reduceMotion) { const pr = v.play(); if (pr) pr.catch(() => {}); } else v.pause();
+    }), { root: scroller, threshold: 0.35 });
+    story.querySelectorAll('video').forEach(v => {
+      if (reduceMotion) { v.removeAttribute('autoplay'); v.controls = true; }
+      vio.observe(v);
+    });
+    cleanups.push(() => vio.disconnect());
 
     // figures settle character by character when they come into view
     const nio = new IntersectionObserver(es => es.forEach(e => {
@@ -481,7 +502,7 @@
   async function unlockWith(pw, silent) {
     try {
       const data = await decrypt(pw);
-      P = data.projects || [];
+      P = blobVideos(data.projects || []);
       real = data.figures || {};
       try { sessionStorage.setItem('pf-pass', pw); } catch (e) { /* private mode: ask again next time */ }
       return P.length > 0;
@@ -564,6 +585,19 @@
     stage.innerHTML = `${links.length > 1 ? `<div class="pf-proto__links" role="tablist">${links.map((l, n) => `<button type="button" role="tab" data-link="${n}">${esc(l.label)}</button>`).join('')}</div>` : ''}<div class="pf-proto__frame"></div>`;
     stage.querySelectorAll('[data-link]').forEach(b => b.addEventListener('click', () => pick(+b.dataset.link)));
     pick(0);
+  }
+
+  // videos arrive as data URIs inside the vault; Safari plays them reliably only as blob URLs
+  function blobVideos(v) {
+    if (typeof v === 'string' && v.startsWith('data:video/')) {
+      const [head, b64] = v.split(',');
+      const bin = atob(b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([u8], { type: head.slice(5).split(';')[0] }));
+    }
+    if (Array.isArray(v)) return v.map(blobVideos);
+    if (v && typeof v === 'object') { for (const k of Object.keys(v)) v[k] = blobVideos(v[k]); return v; }
+    return v;
   }
 
   // a clickable prototype built from the project's own screens and hotspots

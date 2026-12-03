@@ -182,6 +182,13 @@
 .pf-subnav a.is-on { color: #111; background: #fff; border-color: #fff; }
 .pf-subnav a:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
 
+/* recorded prototypes */
+.pf-watch { display: grid; gap: 32px; }
+.pf-watch__item { margin: 0; }
+.pf-watch__item video { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; background: #0e0e0e; border: 1px solid #222; object-fit: cover; }
+.pf-watch__item figcaption { margin-top: 10px; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.6); }
+.pf-watch__item figcaption b { color: #fff; font-weight: 500; }
+
 /* bento of highlights */
 .pf-bento {
   display: grid;

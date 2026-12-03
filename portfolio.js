@@ -47,11 +47,35 @@
   };
 
   // ------------------------------------------------------------ tabs
+  // One tab per company. A company with several projects opens a menu of them.
   let pill = null;
+  let groups = [];          // [{ name, items: [project index] }]
+  const menu = document.createElement('div');
+  menu.className = 'pf__menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  shell.appendChild(menu);
+  let menuFrom = null;
+
   function buildTabs() {
-    tabs.innerHTML = '<span class="pf__pill" aria-hidden="true"></span>' + P.map((p, i) =>
-      `<button class="pf__tab" type="button" role="tab" data-i="${i}" aria-selected="false"><small>${pad(i + 1)}</small>${esc(p.tab || p.name)}</button>`).join('');
+    groups = [];
+    P.forEach((p, i) => {
+      const name = p.company || p.client || p.name;
+      let g = groups.find(x => x.name === name);
+      if (!g) groups.push(g = { name, items: [] });
+      g.items.push(i);
+    });
+    tabs.innerHTML = '<span class="pf__pill" aria-hidden="true"></span>' + groups.map((g, n) => g.items.length > 1
+      ? `<button class="pf__tab pf__tab--menu" type="button" data-g="${n}" aria-haspopup="menu" aria-expanded="false" aria-selected="false"><small>${pad(n + 1)}</small>${esc(g.name)}<svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`
+      : `<button class="pf__tab" type="button" role="tab" data-i="${g.items[0]}" aria-selected="false"><small>${pad(n + 1)}</small>${esc(g.name)}</button>`).join('');
     pill = $('.pf__pill');
+  }
+  function selectTab(i) {
+    tabs.querySelectorAll('.pf__tab').forEach(t => {
+      const on = t.dataset.g != null ? groups[+t.dataset.g].items.includes(i) : +t.dataset.i === i;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    placePill();
   }
   function placePill() {
     const t = tabs.querySelector('[aria-selected="true"]');
@@ -59,11 +83,50 @@
     pill.style.width = t.offsetWidth + 'px';
     pill.style.transform = `translateX(${t.offsetLeft}px)`;
   }
+
+  function openMenu(btn) {
+    const g = groups[+btn.dataset.g];
+    menuFrom = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    menu.innerHTML = `<p class="pf__menu-head">${esc(g.name)}</p>` + g.items.map(i =>
+      `<button type="button" role="menuitem" data-i="${i}" class="${i === current ? 'is-on' : ''}">${esc(P[i].name)}</button>`).join('');
+    menu.hidden = false;
+    const r = btn.getBoundingClientRect(), s = shell.getBoundingClientRect();
+    menu.style.top = (r.bottom - s.top + 8) + 'px';
+    menu.style.left = Math.max(8, Math.min(r.left - s.left, s.width - menu.offsetWidth - 8)) + 'px';
+    if (!reduceMotion) menu.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    (menu.querySelector('.is-on') || menu.querySelector('[data-i]')).focus({ preventScroll: true });
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    if (menuFrom) { menuFrom.setAttribute('aria-expanded', 'false'); if (refocus) menuFrom.focus({ preventScroll: true }); }
+    menuFrom = null;
+  }
+
   tabs.addEventListener('click', e => {
     const t = e.target.closest('.pf__tab');
-    if (t) show(+t.dataset.i);
+    if (!t) return;
+    if (t.dataset.g != null) { if (menuFrom === t) closeMenu(); else { closeMenu(); openMenu(t); } return; }
+    closeMenu();
+    show(+t.dataset.i);
   });
-  window.addEventListener('resize', placePill);
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('[data-i]');
+    if (!b) return;
+    closeMenu(true);
+    show(+b.dataset.i);
+  });
+  menu.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...menu.querySelectorAll('[data-i]')];
+    const k = items.indexOf(document.activeElement);
+    items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  });
+  document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.pf__tab--menu')) closeMenu(); });
+  window.addEventListener('resize', () => { placePill(); closeMenu(); });
+  tabs.addEventListener('scroll', () => closeMenu(), { passive: true });
 
   // ------------------------------------------------------------ story
   function spotStyle(h) { return `--x:${(h[0] / 440 * 100).toFixed(2)}%;--y:${(h[1] / 520 * 100).toFixed(2)}%`; }
@@ -197,9 +260,9 @@
       if (!reduceMotion) { story.classList.remove('is-entering'); void story.offsetWidth; story.classList.add('is-entering'); }
       scroller.scrollTop = 0;
       onScroll();
-      tabs.querySelectorAll('.pf__tab').forEach((t, k) => t.setAttribute('aria-selected', k === i ? 'true' : 'false'));
-      placePill();
-      tabs.querySelector('[aria-selected="true"]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      selectTab(i);
+      const sel = tabs.querySelector('[aria-selected="true"]');
+      if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       wire(p);
       const h = '#portfolio/' + p.id;
       if (location.hash !== h) history.replaceState(null, '', h);
@@ -384,6 +447,7 @@
   }
 
   function enter() {
+    closeMenu();
     lockLayer.hidden = true;
     root.classList.remove('is-gated');
     buildTabs();
@@ -563,6 +627,7 @@
 
   document.addEventListener('keydown', e => {
     if (root.hidden) return;
+    if (!menu.hidden && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
     const top = !zoom.hidden ? zoom : !lockLayer.hidden ? lockLayer : !protoLayer.hidden ? protoLayer : shell;
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
@@ -575,7 +640,7 @@
     if (top === shell && e.target.tagName !== 'INPUT' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('.pf__tabs')) {
       e.preventDefault();
       show((current + (e.key === 'ArrowRight' ? 1 : P.length - 1)) % P.length);
-      tabs.querySelector('[aria-selected="true"]').focus();
+      const sel = tabs.querySelector('[aria-selected="true"]'); if (sel) sel.focus();
       return;
     }
     if (e.key === 'Tab') {

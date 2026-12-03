@@ -78,6 +78,38 @@
 .pf__tab:hover { color: #fff; }
 .pf__tab[aria-selected="true"] { color: #fff; }
 .pf__tab:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
+.pf__tab--menu { align-items: center; }
+.pf__tab--menu svg { opacity: 0.6; transition: transform 0.3s var(--ease); }
+.pf__tab--menu[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* a company's projects */
+.pf__menu {
+  position: absolute;
+  z-index: 30;
+  min-width: 220px;
+  padding: 6px;
+  border: 1px solid #262626;
+  border-radius: 16px;
+  background: #181818;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+.pf__menu[hidden] { display: none; }
+.pf__menu-head { margin: 0; padding: 8px 12px 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.4); }
+.pf__menu button {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: rgba(255, 255, 255, 0.75);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.pf__menu button:hover, .pf__menu button:focus-visible { background: #222; color: #fff; outline: none; }
+.pf__menu button.is-on { color: #fff; }
+.pf__menu button.is-on::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 
 .pf__pill {
   position: absolute;

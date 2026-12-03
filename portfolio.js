@@ -1,11 +1,13 @@
-/* Portfolio: one story per project, behind a password.
+/* Portfolio: one page per company, behind a password.
  *
- *  - Nothing about the work ships in readable form. Text, screens and figures live in
- *    assets/portfolio/vault.enc.js, AES-GCM encrypted (tools/lock-portfolio.mjs), and
- *    the vault is only fetched once someone opens the portfolio.
- *  - The password opens everything at once: projects, screens and real figures.
- *  - Hero, challenge, case study, flow, impact, outcomes, next project, revealed on scroll
- *  - Clicking a visual opens the walk-through of the real screens, or the prototype
+ *  - Nothing about the work ships in readable form. Text, screens, figures and prototype
+ *    links live in assets/portfolio/vault.enc.js, AES-GCM encrypted (tools/lock-portfolio.mjs),
+ *    and the vault is only fetched once someone opens the portfolio.
+ *  - The password opens everything at once.
+ *  - Each company page: intro, a sticky nav of its projects, a bento of highlights, one
+ *    section per project (main image, challenge, case study, flow, impact, outcomes), and
+ *    an album of the screens at the end.
+ *  - The main image (or "Open prototype") opens the Figma prototype in an overlay.
  *
  * Opens from the Portfolio pill and from links like /#portfolio/sensei.
  */
@@ -13,6 +15,7 @@
   'use strict';
 
   let P = [];               // projects, once the vault is open
+  let C = [];               // companies: { name, items: [project index] }
   const root = document.getElementById('pf');
   if (!root) return;
   const VAULT_SRC = root.dataset.vault || 'assets/portfolio/vault.enc.js';
@@ -21,6 +24,7 @@
   const $ = (s, el = root) => el.querySelector(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pad = n => String(n).padStart(2, '0');
+  const framed = window.top !== window.self;
 
   const shell = $('.pf__shell');
   const tabs = $('.pf__tabs');
@@ -30,52 +34,56 @@
   const lockLayer = $('.pf-lock');
   const protoLayer = $('.pf-proto');
 
-  let current = -1;
+  let current = -1;         // company index
   let opener = null;
   let real = null;          // real figures, from the vault
   let pending = null;       // project id to show once unlocked
-  let tickers = [];         // running number animations
-  let flowTimer = 0;
-  let io = null;
+  let cleanups = [];        // observers and timers of the page on screen
+  let gallery = [];         // every screen of the company on screen: [{ src, cap }]
 
   const ICON = {
     lock: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 14.67c-.37 0-.68-.13-.94-.4a1.28 1.28 0 0 1-.4-.94V6.67c0-.37.14-.68.4-.94.26-.27.57-.4.94-.4h.67V4c0-.92.32-1.7.97-2.36A3.2 3.2 0 0 1 8 .67c.92 0 1.7.32 2.36.97.65.65.97 1.44.97 2.36v1.33H12c.37 0 .68.13.94.4.27.26.4.57.4.94v6.66c0 .37-.13.68-.4.94-.26.27-.57.4-.94.4H4Zm0-1.34h8V6.67H4v6.66Zm4-2c.37 0 .68-.13.94-.39.26-.26.4-.57.4-.94s-.14-.68-.4-.94A1.28 1.28 0 0 0 8 8.67c-.37 0-.68.13-.94.39-.27.26-.4.57-.4.94s.13.68.4.94c.26.26.57.4.94.4ZM6 5.33h4V4c0-.56-.2-1.03-.58-1.42A1.93 1.93 0 0 0 8 2c-.56 0-1.03.2-1.42.58C6.19 2.97 6 3.44 6 4v1.33Z"/></svg>',
-    open: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 3.5V5h4.94L3.47 12.47l1.06 1.06L12 6.06V11h1.5V3.5H6Z"/></svg>',
     expand: '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg>',
     play: '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9-5.5-9-5.5Z"/></svg>',
-    arrow: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M8 24h32M28 12l12 12-12 12"/></svg>'
+    arrow: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M8 24h32M28 12l12 12-12 12"/></svg>',
+    left: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M10 3 5 8l5 5"/></svg>',
+    right: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="m6 3 5 5-5 5"/></svg>'
   };
 
-  // ------------------------------------------------------------ tabs
-  // One tab per company. A company with several projects opens a menu of them.
-  let pill = null;
-  let groups = [];          // [{ name, items: [project index] }]
-  const menu = document.createElement('div');
-  menu.className = 'pf__menu';
-  menu.setAttribute('role', 'menu');
-  menu.hidden = true;
-  shell.appendChild(menu);
-  let menuFrom = null;
+  // ------------------------------------------------------------ data helpers
+  const byId = id => P.find(p => p.id === id);
+  const companyOf = i => C.findIndex(c => c.items.includes(i));
+  const protos = p => p.prototypes || (p.prototype ? [{ label: 'Prototype', url: p.prototype }] : []);
+  const stepImages = p => p.flow.some(s => s.image);
+  const stepImage = (p, k) => { for (let n = k; n >= 0; n--) if (p.flow[n] && p.flow[n].image) return p.flow[n].image; return p.image; };
+  function spotStyle(h) { return `--x:${(h[0] / 440 * 100).toFixed(2)}%;--y:${(h[1] / 520 * 100).toFixed(2)}%`; }
 
+  // every screen of a company, in reading order, once each
+  function screensOf(c) {
+    const out = [], seen = new Set();
+    const add = (src, cap) => { if (src && !seen.has(src)) { seen.add(src); out.push({ src, cap: cap || '' }); } };
+    c.items.forEach(i => {
+      const p = P[i];
+      add(p.image, p.name);
+      (p.story || []).forEach(b => (b.images || []).forEach(m => add(m.src, m.caption)));
+      p.flow.forEach(s => add(s.image, s.title));
+    });
+    return out;
+  }
+
+  // ------------------------------------------------------------ tabs: one per company
+  let pill = null;
   function buildTabs() {
-    groups = [];
+    C = [];
     P.forEach((p, i) => {
       const name = p.company || p.client || p.name;
-      let g = groups.find(x => x.name === name);
-      if (!g) groups.push(g = { name, items: [] });
-      g.items.push(i);
+      let c = C.find(x => x.name === name);
+      if (!c) C.push(c = { name, items: [] });
+      c.items.push(i);
     });
-    tabs.innerHTML = '<span class="pf__pill" aria-hidden="true"></span>' + groups.map((g, n) => g.items.length > 1
-      ? `<button class="pf__tab pf__tab--menu" type="button" data-g="${n}" aria-haspopup="menu" aria-expanded="false" aria-selected="false"><small>${pad(n + 1)}</small>${esc(g.name)}<svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`
-      : `<button class="pf__tab" type="button" role="tab" data-i="${g.items[0]}" aria-selected="false"><small>${pad(n + 1)}</small>${esc(g.name)}</button>`).join('');
+    tabs.innerHTML = '<span class="pf__pill" aria-hidden="true"></span>' + C.map((c, n) =>
+      `<button class="pf__tab" type="button" role="tab" data-c="${n}" aria-selected="false"><small>${pad(n + 1)}</small>${esc(c.name)}</button>`).join('');
     pill = $('.pf__pill');
-  }
-  function selectTab(i) {
-    tabs.querySelectorAll('.pf__tab').forEach(t => {
-      const on = t.dataset.g != null ? groups[+t.dataset.g].items.includes(i) : +t.dataset.i === i;
-      t.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    placePill();
   }
   function placePill() {
     const t = tabs.querySelector('[aria-selected="true"]');
@@ -83,84 +91,26 @@
     pill.style.width = t.offsetWidth + 'px';
     pill.style.transform = `translateX(${t.offsetLeft}px)`;
   }
-
-  function openMenu(btn) {
-    const g = groups[+btn.dataset.g];
-    menuFrom = btn;
-    btn.setAttribute('aria-expanded', 'true');
-    menu.innerHTML = `<p class="pf__menu-head">${esc(g.name)}</p>` + g.items.map(i =>
-      `<button type="button" role="menuitem" data-i="${i}" class="${i === current ? 'is-on' : ''}">${esc(P[i].name)}</button>`).join('');
-    menu.hidden = false;
-    const r = btn.getBoundingClientRect(), s = shell.getBoundingClientRect();
-    menu.style.top = (r.bottom - s.top + 8) + 'px';
-    menu.style.left = Math.max(8, Math.min(r.left - s.left, s.width - menu.offsetWidth - 8)) + 'px';
-    if (!reduceMotion) menu.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-    (menu.querySelector('.is-on') || menu.querySelector('[data-i]')).focus({ preventScroll: true });
-  }
-  function closeMenu(refocus) {
-    if (menu.hidden) return;
-    menu.hidden = true;
-    if (menuFrom) { menuFrom.setAttribute('aria-expanded', 'false'); if (refocus) menuFrom.focus({ preventScroll: true }); }
-    menuFrom = null;
-  }
-
   tabs.addEventListener('click', e => {
     const t = e.target.closest('.pf__tab');
-    if (!t) return;
-    if (t.dataset.g != null) { if (menuFrom === t) closeMenu(); else { closeMenu(); openMenu(t); } return; }
-    closeMenu();
-    show(+t.dataset.i);
+    if (t) show(+t.dataset.c);
   });
-  menu.addEventListener('click', e => {
-    const b = e.target.closest('[data-i]');
-    if (!b) return;
-    closeMenu(true);
-    show(+b.dataset.i);
-  });
-  menu.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const items = [...menu.querySelectorAll('[data-i]')];
-    const k = items.indexOf(document.activeElement);
-    items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
-  });
-  document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.pf__tab--menu')) closeMenu(); });
-  window.addEventListener('resize', () => { placePill(); closeMenu(); });
-  tabs.addEventListener('scroll', () => closeMenu(), { passive: true });
+  window.addEventListener('resize', placePill);
 
-  // ------------------------------------------------------------ story
-  function spotStyle(h) { return `--x:${(h[0] / 440 * 100).toFixed(2)}%;--y:${(h[1] / 520 * 100).toFixed(2)}%`; }
+  // ------------------------------------------------------------ building blocks
+  function letters(text) {
+    let k = 0;
+    return text.split(' ').map(w => `<span class="pf-word">${[...w].map(c => `<span style="animation-delay:${80 + (k++) * 30}ms">${esc(c)}</span>`).join('')}</span>`).join(' ');
+  }
 
-  const stepImages = p => p.flow.some(s => s.image);
-  const stepImage = (p, k) => { for (let n = k; n >= 0; n--) if (p.flow[n] && p.flow[n].image) return p.flow[n].image; return p.image; };
-
-  // A project "plays" only when there is something real to play: its own screens or a live prototype.
-  const playable = p => stepImages(p) || !!p.prototype;
-
-  function visual(p, cls, label, shot) {
-    const art = shot && p.image
-      ? `<img class="pf-visual__img is-${p.imageFit || 'contain'}" src="${esc(p.image)}" alt="${esc(p.name)} product screens" ${p.imageBg ? `style="background:${esc(p.imageBg)}"` : ''}>`
-      : !shot && stepImages(p)
-        ? `<img class="pf-visual__img is-step" src="${esc(stepImage(p, 0))}" alt="">`
-        : `${p.svg}<span class="pf-spot" style="${spotStyle(p.hotspots[0])}" aria-hidden="true"></span>`;
-    const device = shot && p.image && (p.imageFit || 'contain') === 'contain' && !p.imageBg;
-    const classes = `pf-visual ${cls || ''} ${p.light ? 'pf-light' : ''} ${device ? 'is-device' : ''} ${device && p.imageWide ? 'is-wide' : ''}`;
-    if (playable(p)) return `<button class="${classes}" type="button" data-proto data-cursor="expand" aria-label="${esc(label)}">
-      ${art}
-      <span class="pf-visual__play"><i>${ICON.play}</i>${p.prototype && !stepImages(p) ? 'Open the prototype' : 'Play the flow'}</span>
-    </button>`;
-    // No screens to walk through: the real shot just enlarges, and a drawn scene stays decoration.
-    if (shot && p.image) return `<button class="${classes}" type="button" data-zoom="${esc(p.image)}" data-cap="${esc(p.name)}" data-cursor="expand" aria-label="Enlarge the ${esc(p.name)} screens">
-      ${art}
-      <span class="pf-visual__play"><i>${ICON.expand}</i>View larger</span>
-    </button>`;
-    return `<div class="${classes} is-static" aria-hidden="true">${art}</div>`;
+  function zoomBtn(src, cap, inner, cls) {
+    return `<button class="${cls || 'pf-shot'}" type="button" data-zoom="${esc(src)}" data-cap="${esc(cap || '')}" data-cursor="expand" aria-label="Enlarge: ${esc(cap || 'image')}">${inner}</button>`;
   }
 
   function beat(b) {
     const imgs = b.images || [];
     const media = imgs.length ? `<div class="pf-beat__media ${imgs.length > 1 ? 'is-gallery' : ''}">${imgs.map(m => `<figure>
-        <button class="pf-shot" type="button" data-zoom="${esc(m.src)}" data-cap="${esc(m.caption || '')}" data-cursor="expand" aria-label="Enlarge: ${esc(m.caption || 'image')}"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}" loading="lazy"></button>
+        ${zoomBtn(m.src, m.caption, `<img src="${esc(m.src)}" alt="${esc(m.caption || '')}" loading="lazy">`)}
         ${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : '';
     const body = `<div class="pf-beat__text">
         ${b.kicker ? `<p class="pf-beat__kicker">${esc(b.kicker)}</p>` : ''}
@@ -173,115 +123,223 @@
     return `<article class="pf-beat ${media ? 'has-media' : ''} ${b.quote ? 'is-quote' : ''} ${imgs.length > 1 ? 'is-wide' : ''}" data-reveal>${body}${media}</article>`;
   }
 
-  function render(p, i) {
-    const next = P[(i + 1) % P.length];
-    let k = 0;
-    const name = p.name.split(' ').map(w => `<span class="pf-word">${[...w].map(c => `<span style="animation-delay:${80 + (k++) * 30}ms">${esc(c)}</span>`).join('')}</span>`).join(' ');
-    const meta = [['Role', p.role], ['Platform', p.platform], ['When', p.period]].filter(m => m[1]);
+  // the project's main image: opens the prototype
+  function heroVisual(p) {
+    const has = protos(p).length;
+    if (!p.image) return `<div class="pf-visual pf-visual--hero is-static ${p.light ? 'pf-light' : ''}" aria-hidden="true">${p.svg || ''}</div>`;
+    const device = (p.imageFit || 'contain') === 'contain' && !p.imageBg;
+    return `<button class="pf-visual pf-visual--hero ${p.light ? 'pf-light' : ''} ${device ? 'is-device' : ''} ${device && p.imageWide ? 'is-wide' : ''}" type="button" data-proto="${esc(p.id)}" data-cursor="expand" aria-label="Open the ${esc(p.name)} prototype">
+      <img class="pf-visual__img is-${p.imageFit || 'contain'}" src="${esc(p.image)}" alt="${esc(p.name)} product screens" ${p.imageBg ? `style="background:${esc(p.imageBg)}"` : ''}>
+      <span class="pf-visual__play"><i>${ICON.play}</i>${has ? 'Open prototype' : 'Prototype coming soon'}</span>
+    </button>`;
+  }
+
+  // the flow's screen: steps swap it; click walks through the screens
+  function flowVisual(p) {
+    if (!stepImages(p)) return '';
+    return `<button class="pf-visual pf-visual--flow" type="button" data-walk="${esc(p.id)}" data-cursor="expand" aria-label="Walk through the ${esc(p.name)} screens">
+      <img class="pf-visual__img is-step" src="${esc(stepImage(p, 0))}" alt="">
+      <span class="pf-visual__play"><i>${ICON.play}</i>Walk through</span>
+    </button>`;
+  }
+
+  // the bento: six pieces that tell the company's story at a glance
+  function bento(c) {
+    const shots = screensOf(c);
+    const tiles = [];
+    shots.slice(0, 3).forEach((s, n) => tiles.push({ kind: 'img', size: n === 0 ? 'xl' : 'wide', ...s }));
+    c.items.forEach(i => {
+      const p = P[i], f = real && real[p.id];
+      p.metrics.forEach((m, k) => { if (f && f[k] != null && tiles.filter(t => t.kind === 'stat').length < 2) tiles.push({ kind: 'stat', v: f[k], l: m.label, verified: m.verified }); });
+    });
+    const quote = c.items.map(i => (P[i].story || []).find(b => b.quote)).find(Boolean);
+    if (quote) tiles.push({ kind: 'quote', size: 'wide', text: quote.quote });
+    shots.slice(3).forEach(s => { if (tiles.length < 6) tiles.push({ kind: 'img', ...s }); });
+    c.items.forEach(i => {
+      const o = P[i].outcomes.find(o => !tiles.some(t => t.text === o));
+      if (o && tiles.length < 6) tiles.push({ kind: 'note', l: P[i].name, text: o });
+    });
+    const role = P[c.items[0]];
+    if (tiles.length < 6) tiles.push({ kind: 'note', l: 'Role', text: [role.role, role.platform, role.period].filter(Boolean).join(' · ') });
+    return `<section class="pf-bento" aria-label="Highlights">${tiles.slice(0, 6).map((t, n) => {
+      const st = `style="--d:${n * 90}ms"`;
+      if (t.kind === 'img') return zoomBtn(t.src, t.cap, `<img src="${esc(t.src)}" alt="" loading="lazy">${t.cap ? `<span class="pf-bento__cap">${esc(t.cap)}</span>` : ''}`, `pf-bento__tile is-img ${t.size ? 'is-' + t.size : ''}" ${st} data-reveal="`);
+      if (t.kind === 'stat') return `<div class="pf-bento__tile is-stat" ${st} data-reveal><span class="pf-metric__tag ${t.verified ? 'is-verified' : ''}">${t.verified ? 'Verified' : 'Estimated'}</span><b class="pf-bento__v" data-settle="${esc(t.v)}">${esc(t.v)}</b><span>${esc(t.l)}</span></div>`;
+      if (t.kind === 'quote') return `<blockquote class="pf-bento__tile is-quote is-wide" ${st} data-reveal>“${esc(t.text)}”</blockquote>`;
+      return `<div class="pf-bento__tile is-note" ${st} data-reveal><small>${esc(t.l)}</small><p>${esc(t.text)}</p></div>`;
+    }).join('')}</section>`;
+  }
+
+  function projectSection(p, k, multi, ci) {
     let ch = 0;
     const label = t => `${pad(++ch)}<b>${t}</b>`;
+    const meta = [['Role', p.role], ['Platform', p.platform], ['When', p.period]].filter(m => m[1]);
+    const f = real && real[p.id];
+    const has = protos(p).length;
     const caseLink = p.caseStudy
       ? `<a class="cta" href="${esc(p.caseStudy)}" target="_blank" rel="noopener"><span class="cta__track"><svg class="cta__icon" width="16" height="16" aria-hidden="true"><use href="#i-news"/></svg><span class="cta__label">Read the full case study</span><svg class="cta__icon" width="16" height="16" aria-hidden="true"><use href="#i-open"/></svg></span></a>`
       : '';
     return `
-      <section class="pf-hero">
-        <div>
-          <p class="pf-hero__count">${p.logo ? `<img src="${esc(p.logo)}" alt="" width="32" height="32">` : ''}${p.client ? `<span>${esc(p.client)}</span>` : ''}${pad(i + 1)} / ${pad(P.length)}</p>
-          <h2 class="pf-hero__name ${p.name.length > 14 ? 'is-long' : ''}" id="pf-title">${name}</h2>
-          <p class="pf-hero__summary" data-reveal>${esc(p.summary)}</p>
-          <dl class="pf-meta" data-reveal>${meta.map(m => `<div><dt>${m[0]}</dt><dd>${esc(m[1])}</dd></div>`).join('')}</dl>
-          <ul class="tags" data-reveal aria-label="Tags">${p.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-          <p class="pf-scroll-hint" aria-hidden="true"><i></i>Scroll for the story</p>
-        </div>
-        ${visual(p, 'pf-visual--hero', `Open the ${p.name} prototype`, true)}
-      </section>
-
-      <section class="pf-ch" data-reveal>
-        <p class="pf-ch__label">${label('Challenge')}</p>
-        <p class="pf-challenge">${esc(p.challenge)}</p>
-      </section>
-
-      ${p.story && p.story.length ? `<section class="pf-ch pf-ch--story">
-        <p class="pf-ch__label" data-reveal>${label('Case study')}</p>
-        <div class="pf-beats">${p.story.map(beat).join('')}</div>
-      </section>` : ''}
-
-      <section class="pf-ch">
-        <p class="pf-ch__label" data-reveal>${label('The flow')}</p>
-        <div class="pf-flow ${playable(p) ? '' : 'is-text'}">
-          <ol class="pf-steps" data-reveal>
-            <li class="pf-steps__run" aria-hidden="true"></li>
-            ${p.flow.map((s, k) => `<li><button class="pf-step" type="button" data-step="${k}">
-              <span class="pf-step__n">${pad(k + 1)}</span>
-              <span><span class="pf-step__t">${esc(s.title)}</span><span class="pf-step__d">${esc(s.text)}</span></span>
-            </button></li>`).join('')}
-          </ol>
-          ${playable(p) ? visual(p, 'pf-visual--flow', `Walk through the ${p.name} flow`) : ''}
-        </div>
-      </section>
-
-      ${p.metrics.length ? `<section class="pf-ch" data-reveal>
-        <p class="pf-ch__label">${label('Impact')}</p>
-        <div>
-          <div class="pf-impact" role="group" aria-label="Impact figures">
-            ${p.metrics.map((m, k) => `<span class="pf-metric">
-              <span class="pf-metric__tag ${m.verified ? 'is-verified' : ''}">${m.verified ? 'Verified' : 'Estimated'}</span>
-              <span class="pf-metric__v" data-k="${k}">00%</span>
-              <span class="pf-metric__bar" aria-hidden="true"><i></i></span>
-              <span class="pf-metric__l">${esc(m.label)}</span>
-              <span class="pf-metric__n">${esc(m.note)}</span>
-            </span>`).join('')}
+      <section class="pf-proj" id="pf-p-${esc(p.id)}" data-pid="${esc(p.id)}">
+        <div class="pf-proj__hero">
+          <div data-reveal>
+            ${multi ? `<p class="pf-proj__kicker">${esc(C[ci].name)} · ${pad(k + 1)}</p><h3 class="pf-proj__name">${esc(p.name)}</h3>` : ''}
+            ${multi ? `<p class="pf-hero__summary">${esc(p.summary)}</p>` : ''}
+            <dl class="pf-meta">${meta.map(m => `<div><dt>${m[0]}</dt><dd>${esc(m[1])}</dd></div>`).join('')}</dl>
+            <ul class="tags" aria-label="Tags">${p.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+            <button class="pf-proj__cta" type="button" data-proto="${esc(p.id)}">${ICON.play}<span>${has ? 'Open prototype' : 'Prototype coming soon'}</span></button>
           </div>
-          ${p.metrics.some(m => !m.verified) ? '<p class="pf-impact__note">Figures are estimates unless marked as verified.</p>' : ''}
+          ${heroVisual(p)}
         </div>
-      </section>` : ''}
 
-      <section class="pf-ch" data-reveal>
-        <p class="pf-ch__label">${label('Outcomes')}</p>
-        <ul class="pf-outcomes">${p.outcomes.map((o, k) => `<li><span>${pad(k + 1)}</span>${esc(o)}</li>`).join('')}</ul>
-      </section>
+        <div class="pf-ch" data-reveal>
+          <p class="pf-ch__label">${label('Challenge')}</p>
+          <p class="pf-challenge">${esc(p.challenge)}</p>
+        </div>
 
-      ${caseLink ? `<section class="pf-ch" data-reveal><p class="pf-ch__label">${label('Full case study')}</p><div class="pf-case"><p>The full story, with research, iterations and decisions along the way.</p>${caseLink}</div></section>` : ''}
+        ${p.story && p.story.length ? `<div class="pf-ch pf-ch--story">
+          <p class="pf-ch__label" data-reveal>${label('Case study')}</p>
+          <div class="pf-beats">${p.story.map(beat).join('')}</div>
+        </div>` : ''}
 
-      <button class="pf-next" type="button" data-next aria-label="Next project: ${esc(next.name)}">
-        <span><small>Next project</small><b>${esc(next.name)}</b></span>${ICON.arrow}
+        <div class="pf-ch">
+          <p class="pf-ch__label" data-reveal>${label('The flow')}</p>
+          <div class="pf-flow ${stepImages(p) ? '' : 'is-text'}" data-pid="${esc(p.id)}">
+            <ol class="pf-steps" data-reveal>
+              <li class="pf-steps__run" aria-hidden="true"></li>
+              ${p.flow.map((s, n) => `<li><button class="pf-step" type="button" data-step="${n}">
+                <span class="pf-step__n">${pad(n + 1)}</span>
+                <span><span class="pf-step__t">${esc(s.title)}</span><span class="pf-step__d">${esc(s.text)}</span></span>
+              </button></li>`).join('')}
+            </ol>
+            ${flowVisual(p)}
+          </div>
+        </div>
+
+        ${p.metrics.length ? `<div class="pf-ch" data-reveal>
+          <p class="pf-ch__label">${label('Impact')}</p>
+          <div>
+            <div class="pf-impact" role="group" aria-label="Impact figures">
+              ${p.metrics.map((m, n) => `<span class="pf-metric">
+                <span class="pf-metric__tag ${m.verified ? 'is-verified' : ''}">${m.verified ? 'Verified' : 'Estimated'}</span>
+                <span class="pf-metric__v" ${f && f[n] != null ? `data-settle="${esc(f[n])}"` : ''}>${f && f[n] != null ? esc(f[n]) : '—'}</span>
+                <span class="pf-metric__bar" aria-hidden="true"><i></i></span>
+                <span class="pf-metric__l">${esc(m.label)}</span>
+                <span class="pf-metric__n">${esc(m.note)}</span>
+              </span>`).join('')}
+            </div>
+            ${p.metrics.some(m => !m.verified) ? '<p class="pf-impact__note">Figures are estimates unless marked as verified.</p>' : ''}
+          </div>
+        </div>` : ''}
+
+        <div class="pf-ch" data-reveal>
+          <p class="pf-ch__label">${label('Outcomes')}</p>
+          <div>
+            <ul class="pf-outcomes">${p.outcomes.map((o, n) => `<li><span>${pad(n + 1)}</span>${esc(o)}</li>`).join('')}</ul>
+            ${caseLink ? `<div class="pf-case">${caseLink}</div>` : ''}
+          </div>
+        </div>
+      </section>`;
+  }
+
+  // the album: large screens to end the page, like published work
+  function album(c) {
+    if (!gallery.length) return '';
+    const show = gallery.slice(0, 4);
+    return `<section class="pf-album" aria-label="Album">
+      <div class="pf-album__head" data-reveal>
+        <p class="pf-ch__label">The work<b>${esc(c.name)} in screens</b></p>
+        <button class="pf-proj__cta" type="button" data-album="0">${ICON.expand}<span>See all ${gallery.length} image${gallery.length > 1 ? 's' : ''}</span></button>
+      </div>
+      <div class="pf-album__grid">${show.map((s, n) => zoomBtn(s.src, s.cap, `<img src="${esc(s.src)}" alt="${esc(s.cap)}" loading="lazy">`, `pf-album__item ${n === 0 ? 'is-first' : ''}" data-reveal="`)).join('')}</div>
+    </section>`;
+  }
+
+  function render(ci) {
+    const c = C[ci];
+    const first = P[c.items[0]];
+    const multi = c.items.length > 1;
+    const next = C[(ci + 1) % C.length];
+    gallery = screensOf(c);
+    const logo = c.items.map(i => P[i].logo).find(Boolean);
+    return `
+      <header class="pf-co">
+        <p class="pf-hero__count">${logo ? `<img src="${esc(logo)}" alt="" width="32" height="32">` : ''}${pad(ci + 1)} / ${pad(C.length)}</p>
+        <h2 class="pf-hero__name ${c.name.length > 14 ? 'is-long' : ''}" id="pf-title">${letters(c.name)}</h2>
+        <p class="pf-hero__summary" data-reveal>${esc(first.summary)}</p>
+        ${multi ? `<p class="pf-co__count" data-reveal>${c.items.length} projects: ${c.items.map(i => esc(P[i].name)).join(', ')}</p>` : ''}
+      </header>
+      ${multi ? `<nav class="pf-subnav" aria-label="${esc(c.name)} projects">${c.items.map((i, k) =>
+        `<a href="#portfolio/${esc(P[i].id)}" data-jump="${esc(P[i].id)}"><small>${pad(k + 1)}</small>${esc(P[i].name)}</a>`).join('')}</nav>` : ''}
+      ${bento(c)}
+      ${c.items.map((i, k) => projectSection(P[i], k, multi, ci)).join('')}
+      ${album(c)}
+      <button class="pf-next" type="button" data-next aria-label="Next: ${esc(next.name)}">
+        <span><small>Next</small><b>${esc(next.name)}</b></span>${ICON.arrow}
       </button>`;
   }
 
-  function show(i, instant) {
-    if (i === current) return;
-    const p = P[i];
+  // ------------------------------------------------------------ show a company
+  function show(ci, pid, instant) {
     const swap = () => {
       stopAll();
-      current = i;
-      root.style.setProperty('--accent', p.accent);
-      root.style.setProperty('--scene-bg', p.bg);
-      root.classList.toggle('pf-light-accent', !!p.light);
-      story.innerHTML = render(p, i);
+      current = ci;
+      const first = P[C[ci].items[0]];
+      root.style.setProperty('--accent', first.accent);
+      root.style.setProperty('--scene-bg', first.bg);
+      root.classList.toggle('pf-light-accent', !!first.light);
+      story.innerHTML = render(ci);
       story.classList.remove('is-leaving');
       if (!reduceMotion) { story.classList.remove('is-entering'); void story.offsetWidth; story.classList.add('is-entering'); }
-      scroller.scrollTop = 0;
-      onScroll();
-      selectTab(i);
+      tabs.querySelectorAll('.pf__tab').forEach((t, k) => t.setAttribute('aria-selected', k === ci ? 'true' : 'false'));
+      placePill();
       const sel = tabs.querySelector('[aria-selected="true"]');
       if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      wire(p);
-      const h = '#portfolio/' + p.id;
-      if (location.hash !== h) history.replaceState(null, '', h);
+      wire();
+      if (pid && pid !== first.id) jump(pid, true); else scroller.scrollTop = 0;
+      onScroll();
+      setHash(pid || first.id);
     };
+    if (ci === current) { if (pid) jump(pid); return; }
     if (instant || reduceMotion || current < 0) swap();
     else { story.classList.add('is-leaving'); setTimeout(swap, 220); }
   }
 
-  function wire(p) {
+  function setHash(id) {
+    const h = '#portfolio/' + id;
+    if (location.hash !== h) history.replaceState(null, '', h);
+  }
+
+  function jump(pid, instant) {
+    const sec = story.querySelector(`.pf-proj[data-pid="${CSS.escape(pid)}"]`);
+    if (!sec) return;
+    const nav = $('.pf-subnav', story);
+    const top = sec.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - (nav ? nav.offsetHeight + 8 : 0);
+    // reveal everything on the way, so a jump never lands on blank space
+    story.querySelectorAll('[data-reveal]').forEach(el => { if (el.getBoundingClientRect().top < sec.getBoundingClientRect().bottom) el.classList.add('is-in'); });
+    scroller.scrollTo({ top, behavior: instant || reduceMotion ? 'auto' : 'smooth' });
+    setHash(pid);
+  }
+
+  function wire() {
     // reveal on scroll
-    io = new IntersectionObserver(es => es.forEach(e => {
+    const io = new IntersectionObserver(es => es.forEach(e => {
       if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
-    }), { root: scroller, threshold: 0.15 });
+    }), { root: scroller, threshold: 0.12 });
     story.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
+    cleanups.push(() => io.disconnect());
+
+    // figures settle character by character when they come into view
+    const nio = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      nio.unobserve(e.target);
+      settle(e.target, e.target.dataset.settle, e.target.parentNode.querySelector('.pf-metric__bar i'));
+    }), { root: scroller, threshold: 0.6 });
+    story.querySelectorAll('[data-settle]').forEach(el => nio.observe(el));
+    cleanups.push(() => nio.disconnect());
 
     // visuals tilt with the pointer
-    story.querySelectorAll('.pf-visual').forEach(v => {
+    story.querySelectorAll('.pf-visual:not(.is-static)').forEach(v => {
       v.addEventListener('pointermove', e => {
         if (reduceMotion || e.pointerType !== 'mouse') return;
         const r = v.getBoundingClientRect();
@@ -291,83 +349,75 @@
       v.addEventListener('pointerleave', () => { v.style.removeProperty('--rx'); v.style.removeProperty('--ry'); });
     });
 
-    // flow: auto-advance while visible, hover or click to pick a step
-    const steps = [...story.querySelectorAll('.pf-step')];
-    const run = $('.pf-steps__run', story);
-    const flowSpot = $('.pf-visual--flow .pf-spot', story);
-    const flowImg = $('.pf-visual--flow .pf-visual__img', story);
-    let at = 0, paused = false;
-    function go(k) {
-      at = k;
-      steps.forEach((s, n) => { s.classList.toggle('is-on', n === k); s.classList.toggle('is-done', n < k); });
-      const s = steps[k];
-      run.style.setProperty('--run', (s.offsetTop + 10) + 'px');
-      if (flowSpot) flowSpot.setAttribute('style', spotStyle(p.hotspots[k] || p.hotspots[0]));
-      if (flowImg) {
-        const src = stepImage(p, k);
-        if (flowImg.getAttribute('src') !== src) {
-          if (reduceMotion) flowImg.src = src;
-          else flowImg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).onfinish = () => {
-            flowImg.src = src;
-            flowImg.animate([{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-          };
+    // each project's flow: auto-advance while visible, hover to pick a step
+    story.querySelectorAll('.pf-flow').forEach(flow => {
+      const p = byId(flow.dataset.pid);
+      const steps = [...flow.querySelectorAll('.pf-step')];
+      const run = $('.pf-steps__run', flow);
+      const img = $('.pf-visual__img', flow);
+      let at = 0, paused = false, timer = 0;
+      const go = k => {
+        at = k;
+        steps.forEach((s, n) => { s.classList.toggle('is-on', n === k); s.classList.toggle('is-done', n < k); });
+        run.style.setProperty('--run', (steps[k].offsetTop + 10) + 'px');
+        if (img) {
+          const src = stepImage(p, k);
+          if (img.getAttribute('src') !== src) {
+            if (reduceMotion) img.src = src;
+            else img.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).onfinish = () => {
+              img.src = src;
+              img.animate([{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+            };
+          }
         }
-      }
-    }
-    go(0);
-    steps.forEach((s, k) => {
-      s.addEventListener('mouseenter', () => { paused = true; go(k); });
-      s.addEventListener('mouseleave', () => { paused = false; });
-      if (playable(p)) s.addEventListener('click', () => openProto(k));
-    });
-    const flowIO = new IntersectionObserver(([e]) => {
-      clearInterval(flowTimer);
-      if (e.isIntersecting && !reduceMotion) flowTimer = setInterval(() => { if (!paused) go((at + 1) % steps.length); }, 2400);
-    }, { root: scroller, threshold: 0.3 });
-    flowIO.observe($('.pf-flow', story));
-    tickers.push({ stop: () => flowIO.disconnect() });
-
-    story.querySelectorAll('[data-proto]').forEach(v => v.addEventListener('click', () => openProto(v.classList.contains('pf-visual--flow') ? at : 0)));
-    $('[data-next]', story).addEventListener('click', () => show((current + 1) % P.length));
-    story.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => openZoom(b)));
-
-    startNumbers(p);
-  }
-
-  // ------------------------------------------------------------ numbers
-  // Each value flickers briefly, then settles character by character on the real figure.
-  // A metric with no figure in the vault keeps drifting instead of showing a made-up number.
-  function startNumbers(p) {
-    const vals = [...story.querySelectorAll('.pf-metric__v')];
-    const figures = real && real[p.id];
-    vals.forEach((el, k) => {
-      const barEl = el.parentNode.querySelector('.pf-metric__bar i');
-      if (figures && figures[k] != null) { settle(el, String(figures[k]), barEl); return; }
-      let v = 10 + Math.random() * 80, dir = Math.random() < 0.5 ? -1 : 1, last = 0, raf = 0, alive = true;
-      const sign = Math.random() < 0.5 ? '+' : '';
-      const frame = t => {
-        if (!alive) return;
-        if (t - last > (reduceMotion ? 1600 : 70 + k * 15)) {
-          last = t;
-          v += dir * (Math.random() * 6) + (Math.random() - 0.5) * 3;
-          if (v > 96 || v < 4 || Math.random() < 0.04) dir *= -1;
-          v = Math.max(1, Math.min(99, v));
-          el.textContent = sign + Math.round(v) + '%';
-          barEl.style.setProperty('--w', v + '%');
-        }
-        raf = requestAnimationFrame(frame);
       };
-      raf = requestAnimationFrame(frame);
-      tickers.push({ el, stop: () => { alive = false; cancelAnimationFrame(raf); } });
+      go(0);
+      steps.forEach((s, k) => {
+        s.addEventListener('mouseenter', () => { paused = true; go(k); });
+        s.addEventListener('mouseleave', () => { paused = false; });
+        if (stepImages(p)) s.addEventListener('click', () => openWalk(p, k));
+      });
+      const vis = $('[data-walk]', flow);
+      if (vis) vis.addEventListener('click', () => openWalk(p, at));
+      const fio = new IntersectionObserver(([e]) => {
+        clearInterval(timer);
+        if (e.isIntersecting && !reduceMotion) timer = setInterval(() => { if (!paused) go((at + 1) % steps.length); }, 2400);
+      }, { root: scroller, threshold: 0.3 });
+      fio.observe(flow);
+      cleanups.push(() => { fio.disconnect(); clearInterval(timer); });
     });
+
+    // sticky project nav: jump on click, follow the reader
+    const nav = $('.pf-subnav', story);
+    if (nav) {
+      nav.addEventListener('click', e => {
+        const a = e.target.closest('[data-jump]');
+        if (!a) return;
+        e.preventDefault();
+        jump(a.dataset.jump);
+      });
+      const links = [...nav.querySelectorAll('[data-jump]')];
+      const sio = new IntersectionObserver(es => es.forEach(e => {
+        if (!e.isIntersecting) return;
+        links.forEach(l => l.classList.toggle('is-on', l.dataset.jump === e.target.dataset.pid));
+      }), { root: scroller, rootMargin: '-30% 0px -60% 0px' });
+      story.querySelectorAll('.pf-proj').forEach(s => sio.observe(s));
+      cleanups.push(() => sio.disconnect());
+      links[0].classList.add('is-on');
+    }
+
+    story.querySelectorAll('[data-proto]').forEach(b => b.addEventListener('click', () => openProto(byId(b.dataset.proto), b)));
+    story.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => openZoom(Math.max(0, gallery.findIndex(g => g.src === b.dataset.zoom)), b)));
+    story.querySelectorAll('[data-album]').forEach(b => b.addEventListener('click', () => openZoom(0, b)));
+    $('[data-next]', story).addEventListener('click', () => show((current + 1) % C.length));
   }
 
-  function settle(el, target, barEl, quiet) {
+  function settle(el, target, barEl) {
     el.classList.add('is-real');
-    const num = parseFloat(target.replace(/[^\d.]/g, ''));
-    if (barEl) barEl.style.setProperty('--w', (target.includes('%') && num <= 100 ? num : 100) + '%');
-    if (quiet || reduceMotion) { el.textContent = target; return; }
-    const chars = [...target];
+    const num = parseFloat(String(target).replace(/[^\d.]/g, ''));
+    if (barEl) barEl.style.setProperty('--w', (String(target).includes('%') && num <= 100 ? num : 100) + '%');
+    if (reduceMotion) { el.textContent = target; return; }
+    const chars = [...String(target)];
     const start = performance.now();
     const frame = t => {
       const done = Math.floor((t - start) / 70);
@@ -379,10 +429,8 @@
   }
 
   function stopAll() {
-    tickers.forEach(t => t.stop());
-    tickers = [];
-    clearInterval(flowTimer);
-    if (io) io.disconnect();
+    cleanups.forEach(f => f());
+    cleanups = [];
   }
 
   // ------------------------------------------------------------ password gate
@@ -449,12 +497,12 @@
   }
 
   function enter() {
-    closeMenu();
     lockLayer.hidden = true;
     root.classList.remove('is-gated');
-    buildTabs();
+    if (!C.length) buildTabs();
+    const pi = Math.max(0, P.findIndex(p => p.id === pending));
     current = -1;
-    show(Math.max(0, P.findIndex(p => p.id === pending)), true);
+    show(Math.max(0, companyOf(pi)), P[pi].id, true);
     shell.focus({ preventScroll: true });
   }
 
@@ -470,57 +518,82 @@
   // Dismissing the gate closes the portfolio: there is nothing behind it to see.
   lockLayer.addEventListener('click', e => { if (e.target.closest('[data-pf-dismiss]')) close(); });
 
-  // ------------------------------------------------------------ prototype viewer
+  // ------------------------------------------------------------ prototype overlay
   const stage = $('.pf-proto__stage');
-  let pAt = 0;
+  const ext = $('.pf-proto__ext');
+  let protoFrom = null, walkP = null, pAt = 0;
 
-  function openProto(k) {
-    const p = P[current];
+  // Figma links become embeds; design files and prototypes both embed
+  const embedUrl = u => `https://www.figma.com/embed?embed_host=share&url=${encodeURIComponent(u)}`;
+
+  function openLayer(title, from) {
+    protoFrom = from || null;
     protoLayer.hidden = false;
-    // Real screens make the walk-through the main view; the Figma file is always one click away.
-    // A live Figma embed is only used when there are no screens and the page isn't framed
-    // (framed previews can't embed other sites).
-    const embed = p.prototype && !stepImages(p) && window.top === window.self;
-    $('.pf-proto__bar p').innerHTML = `<b>${esc(p.name)}</b> · ${embed ? 'Prototype' : 'Flow walk-through'}`;
-    const ext = $('.pf-proto__ext');
-    ext.hidden = !p.prototype;
-    if (p.prototype) ext.href = p.prototype;
-    if (embed) {
-      stage.classList.add('is-embed');
-      stage.innerHTML = `<iframe title="${esc(p.name)} prototype" allowfullscreen src="https://www.figma.com/embed?embed_host=share&amp;url=${encodeURIComponent(p.prototype)}"></iframe>`;
-    } else {
-      stage.classList.remove('is-embed');
-      stage.innerHTML = `
-        <div class="pf-proto__screen">
-          ${stepImages(p)
-            ? `<button class="pf-proto__device is-img" type="button" aria-label="Next step"><img src="${esc(stepImage(p, k || 0))}" alt=""></button>`
-            : `<div class="pf-proto__device ${p.light ? 'pf-light' : ''}">${p.svg}<button class="pf-spot" type="button" aria-label="Next step"></button></div>`}
-        </div>
-        <div class="pf-proto__side">
-          <div class="pf-proto__caption"></div>
-          <div class="pf-proto__dots">${p.flow.map((s, n) => `<button type="button" data-dot="${n}" aria-label="Step ${n + 1}: ${esc(s.title)}"></button>`).join('')}</div>
-          <div class="pf-proto__nav"><button type="button" data-prev>Back</button><button class="is-primary" type="button" data-fwd>Next</button></div>
-          <p class="pf-proto__hint">${stepImages(p) ? 'Tap the screen' : 'Tap the pulsing spot'}, or use the arrow keys.</p>
-        </div>`;
-      protoStep(k || 0);
-    }
+    $('.pf-proto__bar p').innerHTML = title;
     if (!reduceMotion) $('.pf-proto__panel').animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     $('.pf-proto .modal__close').focus({ preventScroll: true });
   }
 
-  function protoStep(k) {
-    const p = P[current];
-    if (!p || stage.classList.contains('is-embed') || protoLayer.hidden) return;
+  function openProto(p, from) {
+    walkP = null;
+    const links = protos(p);
+    stage.classList.remove('is-walk');
+    openLayer(`<b>${esc(p.name)}</b> · Prototype`, from);
+    if (!links.length) {
+      ext.hidden = true;
+      stage.classList.add('is-embed');
+      stage.innerHTML = `<div class="pf-proto__empty"><p>The interactive prototype for ${esc(p.name)} is on its way.</p>${stepImages(p) ? '<button class="pf-proj__cta" type="button" data-walkfrom>Walk through the screens instead</button>' : ''}</div>`;
+      const w = $('[data-walkfrom]', stage);
+      if (w) w.addEventListener('click', () => openWalk(p, 0, from));
+      return;
+    }
+    const pick = n => {
+      const l = links[n];
+      ext.hidden = false;
+      ext.href = l.url;
+      stage.querySelectorAll('[data-link]').forEach((b, m) => b.setAttribute('aria-selected', m === n ? 'true' : 'false'));
+      const frame = $('.pf-proto__frame', stage);
+      frame.innerHTML = framed
+        ? `<div class="pf-proto__empty"><p>This preview can’t show Figma inside it. On the live site the ${esc(l.label.toLowerCase())} opens right here.</p><a class="pf-proj__cta" href="${esc(l.url)}" target="_blank" rel="noopener">Open in Figma</a></div>`
+        : `<iframe title="${esc(p.name)}: ${esc(l.label)}" allowfullscreen src="${esc(embedUrl(l.url))}"></iframe>`;
+    };
+    stage.classList.add('is-embed');
+    stage.innerHTML = `${links.length > 1 ? `<div class="pf-proto__links" role="tablist">${links.map((l, n) => `<button type="button" role="tab" data-link="${n}">${esc(l.label)}</button>`).join('')}</div>` : ''}<div class="pf-proto__frame"></div>`;
+    stage.querySelectorAll('[data-link]').forEach(b => b.addEventListener('click', () => pick(+b.dataset.link)));
+    pick(0);
+  }
+
+  // a click-through of the project's own screens
+  function openWalk(p, k, from) {
+    walkP = p;
+    const links = protos(p);
+    ext.hidden = !links.length;
+    if (links.length) ext.href = links[0].url;
+    openLayer(`<b>${esc(p.name)}</b> · Walk-through`, from || protoFrom);
+    stage.classList.remove('is-embed');
+    stage.classList.add('is-walk');
+    stage.innerHTML = `
+      <div class="pf-proto__screen"><button class="pf-proto__device is-img" type="button" aria-label="Next step"><img src="${esc(stepImage(p, k || 0))}" alt=""></button></div>
+      <div class="pf-proto__side">
+        <div class="pf-proto__caption"></div>
+        <div class="pf-proto__dots">${p.flow.map((s, n) => `<button type="button" data-dot="${n}" aria-label="Step ${n + 1}: ${esc(s.title)}"></button>`).join('')}</div>
+        <div class="pf-proto__nav"><button type="button" data-prev>Back</button><button class="is-primary" type="button" data-fwd>Next</button></div>
+        <p class="pf-proto__hint">Tap the screen, or use the arrow keys.</p>
+      </div>`;
+    walkStep(k || 0);
+  }
+
+  function walkStep(k) {
+    const p = walkP;
+    if (!p || protoLayer.hidden) return;
     const n = p.flow.length;
     pAt = Math.max(0, Math.min(n - 1, k));
     const s = p.flow[pAt];
     const cap = $('.pf-proto__caption', stage);
     cap.innerHTML = `<p class="pf-proto__count">Step ${pad(pAt + 1)} of ${pad(n)}</p><h4 class="pf-proto__title">${esc(s.title)}</h4><p class="pf-proto__text">${esc(s.text)}</p>`;
     cap.style.animation = 'none'; void cap.offsetWidth; cap.style.animation = '';
-    const spot = $('.pf-proto__device .pf-spot', stage);
-    if (spot) spot.setAttribute('style', spotStyle(p.hotspots[pAt] || p.hotspots[0]));
-    const shot = $('.pf-proto__device.is-img img', stage);
-    if (shot && shot.getAttribute('src') !== stepImage(p, pAt)) {
+    const shot = $('.pf-proto__device img', stage);
+    if (shot.getAttribute('src') !== stepImage(p, pAt)) {
       shot.src = stepImage(p, pAt);
       if (!reduceMotion) shot.animate([{ opacity: 0, transform: 'translateX(16px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
@@ -530,38 +603,53 @@
   }
 
   stage.addEventListener('click', e => {
-    if (e.target.closest('[data-prev]')) protoStep(pAt - 1);
-    else if (e.target.closest('[data-fwd], .pf-spot, .pf-proto__device.is-img')) protoStep(pAt === P[current].flow.length - 1 ? 0 : pAt + 1);
-    else if (e.target.closest('[data-dot]')) protoStep(+e.target.closest('[data-dot]').dataset.dot);
+    if (!walkP) return;
+    if (e.target.closest('[data-prev]')) walkStep(pAt - 1);
+    else if (e.target.closest('[data-fwd], .pf-proto__device')) walkStep(pAt === walkP.flow.length - 1 ? 0 : pAt + 1);
+    else if (e.target.closest('[data-dot]')) walkStep(+e.target.closest('[data-dot]').dataset.dot);
   });
 
   function closeProto() {
     protoLayer.hidden = true;
     stage.innerHTML = '';
-    const v = $('.pf-visual--hero', story);
-    if (v) v.focus({ preventScroll: true });
+    walkP = null;
+    if (protoFrom && protoFrom.isConnected) protoFrom.focus({ preventScroll: true });
+    protoFrom = null;
   }
-
   protoLayer.addEventListener('click', e => { if (e.target.closest('[data-pf-dismiss]')) closeProto(); });
 
-  // ------------------------------------------------------------ image zoom
+  // ------------------------------------------------------------ image viewer (the album)
   const zoom = document.createElement('div');
   zoom.className = 'pf-layer pf-zoom';
   zoom.hidden = true;
   zoom.setAttribute('role', 'dialog');
   zoom.setAttribute('aria-modal', 'true');
-  zoom.setAttribute('aria-label', 'Enlarged image');
-  zoom.innerHTML = '<div class="pf-layer__scrim" data-pf-dismiss></div><figure class="pf-zoom__fig"><img alt=""><figcaption></figcaption></figure><button class="modal__close pf-zoom__close" type="button" data-pf-dismiss aria-label="Close image"><kbd>Esc</kbd><span class="only-fine">to close</span><span class="only-touch">Close</span></button>';
+  zoom.setAttribute('aria-label', 'Images');
+  zoom.innerHTML = `<div class="pf-layer__scrim" data-pf-dismiss></div>
+    <figure class="pf-zoom__fig"><img alt=""><figcaption><span class="pf-zoom__cap"></span><span class="pf-zoom__n"></span></figcaption></figure>
+    <button class="pf-zoom__nav is-prev" type="button" data-zprev aria-label="Previous image">${ICON.left}</button>
+    <button class="pf-zoom__nav is-next" type="button" data-znext aria-label="Next image">${ICON.right}</button>
+    <button class="modal__close pf-zoom__close" type="button" data-pf-dismiss aria-label="Close images"><kbd>Esc</kbd><span class="only-fine">to close</span><span class="only-touch">Close</span></button>`;
   shell.appendChild(zoom);
-  let zoomFrom = null;
-  function openZoom(b) {
-    zoomFrom = b;
+  let zoomFrom = null, zAt = 0;
+
+  function zoomTo(n, dir) {
+    if (!gallery.length) return;
+    zAt = (n + gallery.length) % gallery.length;
+    const g = gallery[zAt];
     const im = $('img', zoom);
-    im.src = b.dataset.zoom; im.alt = b.dataset.cap || '';
-    $('figcaption', zoom).textContent = b.dataset.cap || '';
+    im.src = g.src; im.alt = g.cap;
+    $('.pf-zoom__cap', zoom).textContent = g.cap;
+    $('.pf-zoom__n', zoom).textContent = gallery.length > 1 ? `${zAt + 1} / ${gallery.length}` : '';
+    zoom.classList.toggle('is-single', gallery.length < 2);
+    if (dir && !reduceMotion) im.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }
+  function openZoom(n, from) {
+    zoomFrom = from;
     zoom.hidden = false;
-    if (!reduceMotion) {
-      const r = b.getBoundingClientRect(), fig = $('.pf-zoom__fig', zoom).getBoundingClientRect();
+    zoomTo(n);
+    if (!reduceMotion && from) {
+      const r = from.getBoundingClientRect(), fig = $('.pf-zoom__fig', zoom).getBoundingClientRect();
       $('.pf-zoom__fig', zoom).animate([{ transform: `translate(${r.left + r.width / 2 - (fig.left + fig.width / 2)}px, ${r.top + r.height / 2 - (fig.top + fig.height / 2)}px) scale(${Math.max(0.1, r.width / fig.width)})`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
     $('.pf-zoom__close', zoom).focus({ preventScroll: true });
@@ -571,7 +659,11 @@
     if (zoomFrom && zoomFrom.isConnected) zoomFrom.focus({ preventScroll: true });
     zoomFrom = null;
   }
-  zoom.addEventListener('click', e => { if (e.target.closest('[data-pf-dismiss]') || e.target.closest('.pf-zoom__fig')) closeZoom(); });
+  zoom.addEventListener('click', e => {
+    if (e.target.closest('[data-zprev]')) zoomTo(zAt - 1, -1);
+    else if (e.target.closest('[data-znext]')) zoomTo(zAt + 1, 1);
+    else if (e.target.closest('[data-pf-dismiss]')) closeZoom();
+  });
 
   // ------------------------------------------------------------ open / close
   function onScroll() {
@@ -629,19 +721,21 @@
 
   document.addEventListener('keydown', e => {
     if (root.hidden) return;
-    if (!menu.hidden && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
     const top = !zoom.hidden ? zoom : !lockLayer.hidden ? lockLayer : !protoLayer.hidden ? protoLayer : shell;
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
       if (top === zoom) closeZoom(); else if (top === protoLayer) closeProto(); else close();
       return;
     }
-    if (top === protoLayer && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-      e.preventDefault(); protoStep(pAt + (e.key === 'ArrowRight' ? 1 : -1)); return;
+    if (top === zoom && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault(); const d = e.key === 'ArrowRight' ? 1 : -1; zoomTo(zAt + d, d); return;
+    }
+    if (top === protoLayer && walkP && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault(); walkStep(pAt + (e.key === 'ArrowRight' ? 1 : -1)); return;
     }
     if (top === shell && e.target.tagName !== 'INPUT' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('.pf__tabs')) {
       e.preventDefault();
-      show((current + (e.key === 'ArrowRight' ? 1 : P.length - 1)) % P.length);
+      show((current + (e.key === 'ArrowRight' ? 1 : C.length - 1)) % C.length);
       const sel = tabs.querySelector('[aria-selected="true"]'); if (sel) sel.focus();
       return;
     }

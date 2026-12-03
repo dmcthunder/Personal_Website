@@ -740,6 +740,23 @@
 .pf-proto__links { display: flex; gap: 4px; padding: 10px 16px; border-bottom: 1px solid #1f1f1f; }
 .pf-proto__links button { padding: 8px 14px; border: 1px solid #2a2a2a; border-radius: 100px; background: none; color: rgba(255, 255, 255, 0.65); font: inherit; font-size: 13px; }
 .pf-proto__links button[aria-selected="true"] { background: #fff; color: #111; border-color: #fff; }
+.pf-click { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pf-click__bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #1f1f1f; font-size: 13px; }
+.pf-click__title { color: #fff; font-weight: 500; white-space: nowrap; }
+.pf-click__hint { flex: 1; min-width: 0; color: rgba(255, 255, 255, 0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-click__bar button { padding: 6px 12px; border: 1px solid #2a2a2a; border-radius: 100px; background: none; color: rgba(255, 255, 255, 0.8); font: inherit; font-size: 12px; cursor: pointer; }
+.pf-click__bar button:hover:not(:disabled) { border-color: #fff; color: #fff; }
+.pf-click__bar button:disabled { opacity: 0.35; cursor: default; }
+.pf-click__stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; overflow: auto; }
+.pf-click__screen { position: relative; width: min(100%, calc((100dvh - 250px) * var(--r, 1.53))); border-radius: 8px; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); cursor: default; }
+.pf-click__screen img { display: block; width: 100%; height: auto; }
+.pf-click__spots { position: absolute; inset: 0; }
+.pf-click__spots button { position: absolute; padding: 0; border: 2px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; }
+.pf-click__spots button:focus-visible { border-color: rgba(37, 99, 235, 0.9); outline: none; }
+.pf-click__screen.is-hinting .pf-click__spots button { animation: pf-spot 0.9s ease-out; }
+@keyframes pf-spot { 0%, 60% { background: rgba(37, 99, 235, 0.22); border-color: rgba(37, 99, 235, 0.9); } 100% { background: transparent; border-color: transparent; } }
+@media (max-width: 860px) { .pf-click__hint { display: none; } .pf-click__stage { padding: 8px; } }
+@media (prefers-reduced-motion: reduce) { .pf-click__screen.is-hinting .pf-click__spots button { animation: none; border-color: rgba(37, 99, 235, 0.9); } }
 .pf-proto__empty { margin: auto; max-width: 420px; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .pf-proto__empty p { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(255, 255, 255, 0.75); }
 

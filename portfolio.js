@@ -550,10 +550,12 @@
     }
     const pick = n => {
       const l = links[n];
-      ext.hidden = false;
-      ext.href = l.url;
+      const figma = l.url ? l : links.find(x => x.url);
+      ext.hidden = !figma;
+      if (figma) ext.href = figma.url;
       stage.querySelectorAll('[data-link]').forEach((b, m) => b.setAttribute('aria-selected', m === n ? 'true' : 'false'));
       const frame = $('.pf-proto__frame', stage);
+      if (l.clickable && p.clickable) { clickThrough(p, frame); return; }
       frame.innerHTML = framed
         ? `<div class="pf-proto__empty"><p>This preview can’t show Figma inside it. On the live site the ${esc(l.label.toLowerCase())} opens right here.</p><a class="pf-proj__cta" href="${esc(l.url)}" target="_blank" rel="noopener">Open in Figma</a></div>`
         : `<iframe title="${esc(p.name)}: ${esc(l.label)}" allowfullscreen src="${esc(embedUrl(l.url))}"></iframe>`;
@@ -564,12 +566,44 @@
     pick(0);
   }
 
+  // a clickable prototype built from the project's own screens and hotspots
+  function clickThrough(p, frame) {
+    const cp = p.clickable, seen = [];
+    frame.innerHTML = `<div class="pf-click">
+      <div class="pf-click__bar"><span class="pf-click__title"></span><span class="pf-click__hint">Click the buttons on the screen. Click anywhere else to show where you can go.</span><button type="button" data-cback disabled>Back</button><button type="button" data-crestart>Restart</button></div>
+      <div class="pf-click__stage"><div class="pf-click__screen"><img alt=""><div class="pf-click__spots"></div></div></div>
+    </div>`;
+    const img = $('img', frame), spots = $('.pf-click__spots', frame), title = $('.pf-click__title', frame);
+    const back = $('[data-cback]', frame), screenEl = $('.pf-click__screen', frame);
+    const go = (id, push) => {
+      const s = cp.screens[id];
+      if (!s) return;
+      if (push && cur) seen.push(cur);
+      cur = id;
+      back.disabled = !seen.length;
+      img.src = s.src;
+      img.alt = s.title;
+      screenEl.style.setProperty('--r', (s.w / s.h).toFixed(4));
+      title.textContent = s.title;
+      spots.innerHTML = s.spots.map((h, k) => `<button type="button" data-k="${k}" aria-label="${esc(h.label)}" style="left:${(h.x / s.w * 100).toFixed(3)}%;top:${(h.y / s.h * 100).toFixed(3)}%;width:${(h.w / s.w * 100).toFixed(3)}%;height:${(h.h / s.h * 100).toFixed(3)}%"></button>`).join('');
+      spots.querySelectorAll('button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); go(s.spots[+b.dataset.k].to, true); }));
+    };
+    let cur = null;
+    screenEl.addEventListener('click', () => {
+      screenEl.classList.remove('is-hinting'); void screenEl.offsetWidth; screenEl.classList.add('is-hinting');
+    });
+    back.addEventListener('click', () => { if (seen.length) { const id = seen.pop(); cur = null; go(id); back.disabled = !seen.length; } });
+    $('[data-crestart]', frame).addEventListener('click', () => { seen.length = 0; cur = null; go(cp.start); });
+    go(cp.start);
+  }
+
   // a click-through of the project's own screens
   function openWalk(p, k, from) {
     walkP = p;
     const links = protos(p);
-    ext.hidden = !links.length;
-    if (links.length) ext.href = links[0].url;
+    const figma = links.find(x => x.url);
+    ext.hidden = !figma;
+    if (figma) ext.href = figma.url;
     openLayer(`<b>${esc(p.name)}</b> · Walk-through`, from || protoFrom);
     stage.classList.remove('is-embed');
     stage.classList.add('is-walk');

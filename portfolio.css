@@ -430,6 +430,9 @@
 .pf-metric__bar i { display: block; height: 100%; width: var(--w, 40%); background: var(--accent); border-radius: inherit; transition: width 0.25s linear; opacity: 0.85; }
 
 .pf-metric__l { font-size: 15px; font-weight: 600; }
+.pf-metric__tag { align-self: flex-start; padding: 3px 8px; border-radius: 100px; background: #222; font-size: 11px; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.6); }
+.pf-metric__tag.is-verified { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.pf-impact__note { margin: 16px 0 0; font-size: 13px; color: rgba(255, 255, 255, 0.45); }
 .pf-metric__n { margin-top: -8px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, 0.5); }
 
 

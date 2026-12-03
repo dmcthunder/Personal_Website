@@ -225,12 +225,14 @@
         <div>
           <div class="pf-impact" role="group" aria-label="Impact figures">
             ${p.metrics.map((m, k) => `<span class="pf-metric">
+              <span class="pf-metric__tag ${m.verified ? 'is-verified' : ''}">${m.verified ? 'Verified' : 'Estimated'}</span>
               <span class="pf-metric__v" data-k="${k}">00%</span>
               <span class="pf-metric__bar" aria-hidden="true"><i></i></span>
               <span class="pf-metric__l">${esc(m.label)}</span>
               <span class="pf-metric__n">${esc(m.note)}</span>
             </span>`).join('')}
           </div>
+          ${p.metrics.some(m => !m.verified) ? '<p class="pf-impact__note">Figures are estimates unless marked as verified.</p>' : ''}
         </div>
       </section>` : ''}
 

@@ -286,6 +286,7 @@
       current = ci;
       const first = P[C[ci].items[0]];
       root.style.setProperty('--accent', first.accent);
+      root.style.setProperty('--loader', first.loader || first.accent);
       root.style.setProperty('--scene-bg', first.bg);
       root.classList.toggle('pf-light-accent', !!first.light);
       story.innerHTML = render(ci);

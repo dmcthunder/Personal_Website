@@ -96,10 +96,9 @@
   display: block;
   height: 100%;
   width: 100%;
-  background: var(--accent);
+  background: var(--loader, var(--accent));
   transform-origin: left;
   transform: scaleX(0);
-  opacity: 0.8;
 }
 
 /* ------------------------------------------------------------------ story */
@@ -180,7 +179,7 @@
 }
 .pf-subnav a small { font-size: 10px; opacity: 0.6; }
 .pf-subnav a:hover { color: #fff; border-color: #3a3a3a; }
-.pf-subnav a.is-on { color: #111; background: #FFD454; border-color: #FFD454; }
+.pf-subnav a.is-on { color: #111; background: #fff; border-color: #fff; }
 .pf-subnav a:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
 
 /* bento of highlights */

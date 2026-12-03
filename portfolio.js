@@ -199,6 +199,14 @@
           <p class="pf-challenge">${esc(p.challenge)}</p>
         </div>
 
+        ${p.compare ? `<div class="pf-ch">
+          <p class="pf-ch__label" data-reveal>${label('Before and after')}</p>
+          <div class="pf-compare" data-reveal>
+            ${[['Before', p.compare.before], ['After', p.compare.after]].map(([t, src]) => `<figure><figcaption>${t}</figcaption><button type="button" data-zoom="${esc(src)}" aria-label="Enlarge the ${t.toLowerCase()} screen"><img src="${esc(src)}" alt="${t}"></button></figure>`).join('')}
+            ${p.compare.text ? `<p class="pf-compare__text">${esc(p.compare.text)}</p>` : ''}
+          </div>
+        </div>` : ''}
+
         ${p.videos && p.videos.length ? `<div class="pf-ch pf-ch--watch">
           <p class="pf-ch__label" data-reveal>${label('Watch it')}</p>
           <div class="pf-watch">${p.videos.map(v => `<figure class="pf-watch__item" data-reveal>

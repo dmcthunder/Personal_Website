@@ -67,6 +67,8 @@
       add(p.image, p.name);
       (p.story || []).forEach(b => (b.images || []).forEach(m => add(m.src, m.caption)));
       p.flow.forEach(s => add(s.image, s.title));
+      if (p.compare) { add(p.compare.before, 'Before'); add(p.compare.after, 'After'); }
+      (p.jobs || []).forEach(j => j.screens.forEach(sc => add(sc.src, sc.title)));
     });
     return out;
   }
@@ -101,6 +103,12 @@
   function letters(text) {
     let k = 0;
     return text.split(' ').map(w => `<span class="pf-word">${[...w].map(c => `<span style="animation-delay:${80 + (k++) * 30}ms">${esc(c)}</span>`).join('')}</span>`).join(' ');
+  }
+
+  // a sentence with one phrase lit up
+  function mark(text, m) {
+    const i = m ? text.indexOf(m) : -1;
+    return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<mark>${esc(m)}</mark>${esc(text.slice(i + m.length))}`;
   }
 
   function zoomBtn(src, cap, inner, cls) {
@@ -186,8 +194,9 @@
         <div class="pf-proj__hero">
           <div data-reveal>
             ${multi ? `<p class="pf-proj__kicker">${esc(C[ci].name)} · ${pad(k + 1)}</p><h3 class="pf-proj__name">${esc(p.name)}</h3>` : ''}
+            ${p.headline ? `<p class="pf-headline">${esc(p.headline)}</p>` : ''}
             ${multi ? `<p class="pf-hero__summary">${esc(p.summary)}</p>` : ''}
-            <dl class="pf-meta">${meta.map(m => `<div><dt>${m[0]}</dt><dd>${esc(m[1])}</dd></div>`).join('')}</dl>
+            <dl class="pf-meta">${(p.facts || meta).map(m => `<div><dt>${m[0]}</dt><dd>${esc(m[1])}</dd></div>`).join('')}</dl>
             <ul class="tags" aria-label="Tags">${p.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
             <button class="pf-proj__cta" type="button" data-proto="${esc(p.id)}">${ICON.play}<span>${has ? 'Open prototype' : 'Prototype coming soon'}</span></button>
           </div>
@@ -198,6 +207,41 @@
           <p class="pf-ch__label">${label('Challenge')}</p>
           <p class="pf-challenge">${esc(p.challenge)}</p>
         </div>
+
+        ${p.insight ? `<div class="pf-ch" data-reveal>
+          <p class="pf-ch__label">${label('The insight')}</p>
+          <div class="pf-insight">
+            <blockquote>“${mark(p.insight.text, p.insight.mark)}”</blockquote>
+            ${p.insight.note ? `<p>${esc(p.insight.note)}</p>` : ''}
+          </div>
+        </div>` : ''}
+
+        ${p.goals && p.goals.length ? `<div class="pf-ch">
+          <p class="pf-ch__label" data-reveal>${label('Goals')}</p>
+          <ol class="pf-goals">${p.goals.map((g, n) => `<li data-reveal style="--d:${n * 90}ms"><span>${pad(n + 1)}</span><b>${esc(g.title)}</b><p>${esc(g.text)}</p></li>`).join('')}</ol>
+        </div>` : ''}
+
+        ${p.jobs && p.jobs.length ? `<div class="pf-ch pf-ch--jobs">
+          <p class="pf-ch__label" data-reveal>${label('The work')}</p>
+          <div class="pf-jobs">${p.jobs.map(j => `<article class="pf-job" data-reveal>
+            <header><h3>${esc(j.title)}</h3>${j.text ? `<p>${esc(j.text)}</p>` : ''}</header>
+            <ol class="pf-job__strip" ${j.focus ? `style="--z:${+j.focus}"` : ''} tabindex="0" aria-label="${esc(j.title)}, ${j.screens.length} screens">${j.screens.map((sc, n) => `<li>
+              ${zoomBtn(sc.src, sc.title, `<img src="${esc(sc.src)}" alt="${esc(sc.title)}" loading="lazy">`, 'pf-job__shot')}
+              <span><i>${pad(n + 1)}</i>${esc(sc.title)}</span>
+            </li>`).join('')}</ol>
+          </article>`).join('')}</div>
+        </div>` : ''}
+
+        ${p.details && p.details.length ? `<div class="pf-ch pf-ch--details">
+          <p class="pf-ch__label" data-reveal>${label('The details')}</p>
+          <div class="pf-details">${p.details.map(dt => `<figure class="pf-detail" data-reveal>
+            <div class="pf-detail__img"><div>
+              <img src="${esc(dt.src)}" alt="${esc(dt.title)}, close up" loading="lazy">
+              ${dt.notes.map((nt, n) => `<i class="pf-pin" style="left:${nt.x}%;top:${nt.y}%" aria-hidden="true">${n + 1}</i>`).join('')}
+            </div></div>
+            <figcaption><b>${esc(dt.title)}</b><ol>${dt.notes.map((nt, n) => `<li><i aria-hidden="true">${n + 1}</i>${esc(nt.label)}</li>`).join('')}</ol></figcaption>
+          </figure>`).join('')}</div>
+        </div>` : ''}
 
         ${p.compare ? `<div class="pf-ch">
           <p class="pf-ch__label" data-reveal>${label('Before and after')}</p>
@@ -216,11 +260,11 @@
         </div>` : ''}
 
         ${p.story && p.story.length ? `<div class="pf-ch pf-ch--story">
-          <p class="pf-ch__label" data-reveal>${label('Case study')}</p>
+          <p class="pf-ch__label" data-reveal>${label(p.jobs ? 'How I got there' : 'Case study')}</p>
           <div class="pf-beats">${p.story.map(beat).join('')}</div>
         </div>` : ''}
 
-        <div class="pf-ch">
+        ${p.jobs ? '' : `<div class="pf-ch">
           <p class="pf-ch__label" data-reveal>${label('The flow')}</p>
           <div class="pf-flow ${stepImages(p) ? '' : 'is-text'}" data-pid="${esc(p.id)}">
             <ol class="pf-steps" data-reveal>
@@ -232,7 +276,7 @@
             </ol>
             ${flowVisual(p)}
           </div>
-        </div>
+        </div>`}
 
         ${p.metrics.length ? `<div class="pf-ch" data-reveal>
           <p class="pf-ch__label">${label('Impact')}</p>

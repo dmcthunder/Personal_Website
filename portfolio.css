@@ -109,7 +109,7 @@
 }
 .pf__menu button:hover, .pf__menu button:focus-visible { background: #222; color: #fff; outline: none; }
 .pf__menu button.is-on { color: #fff; }
-.pf__menu button.is-on::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.pf__menu button.is-on::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: #FFD454; vertical-align: middle; } /* the crown logo's yellow */
 
 .pf__pill {
   position: absolute;

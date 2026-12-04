@@ -175,6 +175,7 @@
     let r = set.reduce((a, t) => a + cells(t), 0) % 4;
     for (let i = set.length - 1; r && i >= 0; i--) if (!set[i].size) { set[i].size = 'wide'; r = (r + 1) % 4; }
     while (r && set.length) { const t = set.pop(); r = (r - cells(t) + 4) % 4; }
+    if (!set.length) return '';
     return `<section class="pf-bento" aria-label="Highlights">${set.map((t, n) => {
       const st = `style="--d:${n * 90}ms"`;
       if (t.kind === 'img') return zoomBtn(t.src, t.cap, `<img src="${esc(t.src)}" alt="" loading="lazy">${t.cap ? `<span class="pf-bento__cap">${esc(t.cap)}</span>` : ''}`, `pf-bento__tile is-img ${t.size ? 'is-' + t.size : ''}" ${st} data-reveal="`);
@@ -207,10 +208,10 @@
           ${heroVisual(p)}
         </div>
 
-        <div class="pf-ch" data-reveal>
+        ${p.challenge ? `<div class="pf-ch" data-reveal>
           <p class="pf-ch__label">${label('Challenge')}</p>
           <p class="pf-challenge">${esc(p.challenge)}</p>
-        </div>
+        </div>` : ''}
 
         ${p.insight ? `<div class="pf-ch" data-reveal>
           <p class="pf-ch__label">${label('The insight')}</p>
@@ -268,7 +269,7 @@
           <div class="pf-beats">${p.story.map(beat).join('')}</div>
         </div>` : ''}
 
-        ${p.jobs ? '' : `<div class="pf-ch">
+        ${p.jobs || !p.flow.length ? '' : `<div class="pf-ch">
           <p class="pf-ch__label" data-reveal>${label('The flow')}</p>
           <div class="pf-flow ${stepImages(p) ? '' : 'is-text'}" data-pid="${esc(p.id)}">
             <ol class="pf-steps" data-reveal>
@@ -298,13 +299,13 @@
           </div>
         </div>` : ''}
 
-        <div class="pf-ch" data-reveal>
+        ${p.outcomes.length || caseLink ? `<div class="pf-ch" data-reveal>
           <p class="pf-ch__label">${label('Outcomes')}</p>
           <div>
             <ul class="pf-outcomes">${p.outcomes.map((o, n) => `<li><span>${pad(n + 1)}</span>${esc(o)}</li>`).join('')}</ul>
             ${caseLink ? `<div class="pf-case">${caseLink}</div>` : ''}
           </div>
-        </div>
+        </div>` : ''}
       </section>`;
   }
 
@@ -602,7 +603,8 @@
   let protoFrom = null, walkP = null, pAt = 0;
 
   // Figma links become embeds; design files and prototypes both embed
-  const embedUrl = u => `https://www.figma.com/embed?embed_host=share&url=${encodeURIComponent(u)}`;
+  const isFigma = u => /^https:\/\/([\w-]+\.)?figma\.com\//.test(u);
+  const embedUrl = u => isFigma(u) ? `https://www.figma.com/embed?embed_host=share&url=${encodeURIComponent(u)}` : u;
 
   function openLayer(title, from) {
     protoFrom = from || null;
@@ -629,12 +631,12 @@
       const l = links[n];
       const figma = l.url ? l : links.find(x => x.url);
       ext.hidden = !figma;
-      if (figma) ext.href = figma.url;
+      if (figma) { ext.href = figma.url; $('.cta__label', ext).textContent = isFigma(figma.url) ? 'Open in Figma' : 'Open in a new tab'; }
       stage.querySelectorAll('[data-link]').forEach((b, m) => b.setAttribute('aria-selected', m === n ? 'true' : 'false'));
       const frame = $('.pf-proto__frame', stage);
       if (l.clickable && p.clickable) { clickThrough(p, frame); return; }
       frame.innerHTML = framed
-        ? `<div class="pf-proto__empty"><p>This preview can’t show Figma inside it. On the live site the ${esc(l.label.toLowerCase())} opens right here.</p><a class="pf-proj__cta" href="${esc(l.url)}" target="_blank" rel="noopener">Open in Figma</a></div>`
+        ? `<div class="pf-proto__empty"><p>This preview can’t show ${isFigma(l.url) ? 'Figma' : 'other sites'} inside it. On the live site the ${esc(l.label.toLowerCase())} opens right here.</p><a class="pf-proj__cta" href="${esc(l.url)}" target="_blank" rel="noopener">${isFigma(l.url) ? 'Open in Figma' : 'Open in a new tab'}</a></div>`
         : `<iframe title="${esc(p.name)}: ${esc(l.label)}" allowfullscreen src="${esc(embedUrl(l.url))}"></iframe>`;
     };
     stage.classList.add('is-embed');

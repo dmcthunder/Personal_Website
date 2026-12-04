@@ -134,6 +134,15 @@
   // the project's main image: opens the prototype
   function heroVisual(p) {
     const has = protos(p).length;
+    if (p.image && p.device) {
+      const bar = p.device === 'laptop' && p.deviceChrome !== false
+        ? `<span class="pf-dev__bar" aria-hidden="true"><i></i><i></i><i></i><b>${esc(p.deviceUrl || '')}</b></span>` : '';
+      return `<button class="pf-visual pf-visual--hero pf-dev pf-dev--${esc(p.device)} ${p.android ? 'is-android' : ''}" type="button" data-proto="${esc(p.id)}" data-cursor="expand" aria-label="Open the ${esc(p.name)} prototype">
+        <span class="pf-dev__body"><span class="pf-dev__screen">${bar}<img class="pf-visual__img" src="${esc(p.image)}" alt="${esc(p.name)} product screen"></span></span>
+        ${p.device === 'laptop' ? '<span class="pf-dev__base" aria-hidden="true"></span>' : ''}
+        <span class="pf-visual__play"><i>${ICON.play}</i>${has ? 'Open prototype' : 'Prototype coming soon'}</span>
+      </button>`;
+    }
     if (!p.image) return `<div class="pf-visual pf-visual--hero is-static ${p.light ? 'pf-light' : ''}" aria-hidden="true">${p.svg || ''}</div>`;
     const device = (p.imageFit || 'contain') === 'contain' && !p.imageBg;
     return `<button class="pf-visual pf-visual--hero ${p.light ? 'pf-light' : ''} ${device ? 'is-device' : ''} ${device && p.imageWide ? 'is-wide' : ''}" type="button" data-proto="${esc(p.id)}" data-cursor="expand" aria-label="Open the ${esc(p.name)} prototype">

@@ -31,12 +31,16 @@
   const groups = document.createElement('div');
   groups.className = 'pf__groups'; groups.setAttribute('role', 'group'); groups.setAttribute('aria-label', 'Kind of work');
   tabs.before(groups);
+  tabs.hidden = true; // companies are picked from the list now, not from the bar
+  const brand = $('.pf__brand');
+  let shelf = false;        // which list: by hand (false) or built with AI (true)
   groups.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const ai = b.dataset.ai === 'true';
-    if (C[current] && C[current].ai === ai) return;
-    show(C.findIndex(c => c.ai === ai));
+    if (current < 0 && shelf === ai) return;
+    showList(ai);
   });
+  brand.addEventListener('click', e => { if (e.target.closest('[data-crumb]')) showList(shelf); });
   const scroller = $('.pf__scroll');
   const story = $('.pf__story');
   const bar = $('.pf__progress span');
@@ -106,7 +110,11 @@
   // next and previous stay on the current shelf
   const step = d => { const g = C.filter(c => c.ai === C[current].ai); return C.indexOf(g[(g.indexOf(C[current]) + d + g.length) % g.length]); };
   function showGroup() {
-    const ai = C[current] && C[current].ai;
+    const ai = current >= 0 ? C[current].ai : shelf;
+    if (current >= 0) shelf = ai;
+    brand.innerHTML = '<img src="assets/crown.gif" alt="" width="24" height="24">' + (current < 0
+      ? `<b>Projects</b>`
+      : `<button type="button" data-crumb>Projects</button><i aria-hidden="true">/</i><b>${esc(C[current].name)}</b>`);
     tabs.querySelectorAll('.pf__tab').forEach(t => { t.hidden = (t.dataset.ai === 'true') !== ai; });
     groups.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.ai === 'true') === ai)));
   }
@@ -661,6 +669,46 @@
     };
   }
 
+  // ------------------------------------------------------------ the list: one bold row per company
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const when = d => String(d).replace(/\b(\d{2})\/(\d{4})\b/g, (m, mo, y) => `${MON[+mo - 1]} ${y}`);
+  function listHTML(ai) {
+    const rows = C.map((c, ci) => ({ c, ci })).filter(r => r.c.ai === ai);
+    return `<section class="pf-list" aria-label="${ai ? 'Built with AI' : 'Handcrafted'}">
+      <p class="pf-list__kicker">${ai ? 'Built with AI' : 'Handcrafted'} · ${rows.length} ${rows.length === 1 ? 'company' : 'companies'}</p>
+      <ol>${rows.map(({ c, ci }, n) => {
+        const first = P[c.items[0]];
+        const logo = c.items.map(i => P[i].logo).find(Boolean);
+        const pos = first.position || first.role || '';
+        return `<li style="--d:${n * 60}ms;--accent:${esc(first.accent)}"><button class="pf-row" type="button" data-open="${ci}">
+          <small>${pad(n + 1)}</small>
+          <span class="pf-row__name">${logo ? `<img src="${esc(logo)}" alt="" width="40" height="40">` : ''}${esc(c.name)}</span>
+          <span class="pf-row__meta">${pos ? `<span>${esc(pos)}</span>` : ''}${first.dates ? `<span>${esc(when(first.dates))}</span>` : ''}</span>
+          <span class="pf-row__go" aria-hidden="true">${ICON.arrow}</span>
+        </button></li>`;
+      }).join('')}</ol>
+    </section>`;
+  }
+  function showList(ai, instant) {
+    const swap = () => {
+      stopAll();
+      current = -1; shelf = !!ai;
+      root.style.setProperty('--accent', '#ffffff');
+      root.style.setProperty('--loader', '#ffffff');
+      root.classList.remove('pf-light-accent');
+      story.innerHTML = listHTML(shelf);
+      story.classList.remove('is-leaving');
+      if (!reduceMotion) { story.classList.remove('is-entering'); void story.offsetWidth; story.classList.add('is-entering'); }
+      story.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => show(+b.dataset.open)));
+      showGroup();
+      scroller.scrollTop = 0; onScroll();
+      const h = '#portfolio' + (shelf ? '/built-with-ai' : '');
+      if (location.hash !== h) history.replaceState(null, '', h);
+    };
+    if (instant || reduceMotion) swap();
+    else { story.classList.add('is-leaving'); setTimeout(swap, 220); }
+  }
+
   // ------------------------------------------------------------ show a company
   function show(ci, pid, instant) {
     const swap = () => {
@@ -685,7 +733,7 @@
       setHash(pid || first.id);
     };
     if (ci === current) { if (pid) jump(pid); return; }
-    if (instant || reduceMotion || current < 0) swap();
+    if (instant || reduceMotion || !story.innerHTML) swap();
     else { story.classList.add('is-leaving'); setTimeout(swap, 220); }
   }
 
@@ -896,9 +944,10 @@
     lockLayer.hidden = true;
     root.classList.remove('is-gated');
     if (!C.length) buildTabs();
-    const pi = Math.max(0, P.findIndex(p => p.id === pending));
+    const pi = P.findIndex(p => p.id === pending);
     current = -1;
-    show(Math.max(0, companyOf(pi)), P[pi].id, true);
+    if (pi < 0) showList(pending === 'built-with-ai', true);
+    else show(Math.max(0, companyOf(pi)), P[pi].id, true);
     shell.focus({ preventScroll: true });
   }
 

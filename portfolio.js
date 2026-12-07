@@ -214,7 +214,7 @@
             <ul class="tags" aria-label="Tags">${p.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
             <button class="pf-proj__cta" type="button" data-proto="${esc(p.id)}">${ICON.play}<span>${has ? 'Open prototype' : 'Prototype coming soon'}</span></button>
           </div>
-          ${heroVisual(p)}
+          ${p.scrolly ? '' : heroVisual(p)}
         </div>
 
         ${p.challenge ? `<div class="pf-ch" data-reveal>
@@ -338,13 +338,20 @@
     const next = C[(ci + 1) % C.length];
     gallery = screensOf(c);
     const logo = c.items.map(i => P[i].logo).find(Boolean);
-    return `
+    const head = `
       <header class="pf-co">
         <p class="pf-hero__count">${logo ? `<img src="${esc(logo)}" alt="" width="32" height="32">` : ''}${pad(ci + 1)} / ${pad(C.length)}</p>
         <h2 class="pf-hero__name ${c.name.length > 14 ? 'is-long' : ''}" id="pf-title">${letters(c.name)}</h2>
         <p class="pf-hero__summary" data-reveal>${esc(first.summary)}</p>
         ${multi ? `<p class="pf-co__count" data-reveal>${c.items.length} projects: ${c.items.map(i => esc(P[i].name)).join(', ')}</p>` : ''}
-      </header>
+      </header>`;
+    const sc = first.scrolly;
+    return `
+      ${sc ? `<section class="pf-sc" data-scrolly aria-label="${esc(c.name)}, told in sound">
+        <div class="pf-sc__stage"><canvas aria-hidden="true"></canvas>${head}
+          ${sc.map(t => `<p class="pf-sc__cap">${esc(t)}</p>`).join('')}
+          <p class="pf-sc__hint" aria-hidden="true"><i></i>Scroll</p></div>
+      </section>` : head}
       ${multi ? `<nav class="pf-subnav" aria-label="${esc(c.name)} projects">${c.items.map((i, k) =>
         `<a href="#portfolio/${esc(P[i].id)}" data-jump="${esc(P[i].id)}"><small>${pad(k + 1)}</small>${esc(P[i].name)}</a>`).join('')}</nav>` : ''}
       ${bento(c)}
@@ -353,6 +360,142 @@
       <button class="pf-next" type="button" data-next aria-label="Next: ${esc(next.name)}">
         <span><small>Next</small><b>${esc(next.name)}</b></span>${ICON.arrow}
       </button>`;
+  }
+
+  // ------------------------------------------------------------ Jammin': waves become takes, takes become the studio
+  function scrolly(sec, p) {
+    const cv = $('canvas', sec), ctx = cv.getContext('2d');
+    const caps = [...sec.querySelectorAll('.pf-sc__cap')], head = $('.pf-co', sec), hint = $('.pf-sc__hint', sec);
+    const shot = new Image(); shot.src = p.image;
+    const PINK = '#FF76A2';
+    const TR = [ // track name, colour, clip start and length (share of the timeline)
+      ['Bass', '#4FB3F5', 0.04, 0.34], ['Electric Guitar', '#59D19A', 0.30, 0.30], ['Drums', '#F2665A', 0.18, 0.16],
+      ['Saxophone', PINK, 0.52, 0.32], ['Mic', '#9C88F0', 0.10, 0.44]];
+    const seed = n => { const x = Math.sin(n * 91.7) * 43758.5; return x - Math.floor(x); };
+    const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const mix = (a, b, k) => a + (b - a) * k;
+    let W = 0, H = 0, raf = 0, on = false, t0 = performance.now();
+    const size = () => {
+      const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+      sec.style.setProperty('--sch', scroller.clientHeight + 'px');
+      const r2 = cv.getBoundingClientRect(); W = r2.width; H = r2.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    };
+    const prog = () => {
+      const r = sec.getBoundingClientRect(), s = scroller.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (s.top - r.top) / Math.max(1, r.height - s.height)));
+    };
+    const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(r, h / 2, w / 2)); };
+    // the music: a few voices summed, with a kick every half second
+    const amp = (x, t, i) => {
+      const beat = Math.exp(-((t * 2) % 1) * 5);
+      return Math.sin(x * 9 + t * 3.1 + i) * 0.45 + Math.sin(x * 23 - t * 5.3 + i * 2) * 0.25
+        + Math.sin(x * 51 + t * 8) * 0.12 * (0.5 + beat) + Math.sin(x * 3.3 - t * 0.7) * 0.3;
+    };
+    const bars = (x, y, w, h, col, n0, lit) => {
+      const n = Math.max(6, Math.floor(w / 7));
+      ctx.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        const e = 0.25 + 0.75 * Math.abs(Math.sin(i * 0.37 + n0) * Math.cos(i * 0.11 + n0 * 2)) * (0.6 + 0.4 * seed(i + n0 * 13));
+        const bh = Math.max(2, h * 0.78 * e * (1 + lit * 0.18 * Math.sin(i + performance.now() / 90)));
+        rr(x + 6 + i * ((w - 12) / n), y + (h - bh) / 2, Math.max(1.5, (w - 12) / n * 0.5), bh, 2); ctx.fill();
+      }
+    };
+    function draw() {
+      const p = prog(), t = (performance.now() - t0) / 1000;
+      ctx.clearRect(0, 0, W, H);
+      const kB = ss(0.22, 0.48, p), kC = ss(0.52, 0.82, p), kShot = ss(0.88, 0.98, p);
+      head.style.opacity = String(1 - ss(0.02, 0.16, p));
+      head.style.transform = `translateY(${-ss(0.02, 0.16, p) * 40}px)`;
+      const ci = p < 0.3 ? 0 : p < 0.6 ? 1 : 2;
+      caps.forEach((c, i) => c.classList.toggle('is-on', i === ci && p > 0.06));
+      hint.style.opacity = String(1 - ss(0.01, 0.06, p));
+      // the studio frame, where everything ends up
+      const fw = Math.min(W * 0.94, H * 0.66 * 1.62), fh = fw / 1.62, fx = (W - fw) / 2, fy = (H - fh) / 2 - H * 0.07;
+      const ix = fx + fw * 0.16, iw = fw * 0.81, ty0 = fy + fh * 0.2, th = fh * 0.62 / TR.length;
+      const clip = k => { const [, , s, l] = TR[k]; return [ix + iw * s, ty0 + th * k + th * 0.12, iw * l, th * 0.76]; };
+      if (kC > 0) {
+        ctx.globalAlpha = kC;
+        ctx.fillStyle = '#1b1b1b'; rr(fx, fy, fw, fh, 14); ctx.fill();
+        ctx.strokeStyle = '#333'; ctx.lineWidth = 1; ctx.stroke();
+        ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(fx + 18 + i * 14, fy + 16, 4, 0, 7); ctx.fill(); });
+        ctx.fillStyle = '#2a2a2a'; rr(fx + fw * 0.33, fy + 8, fw * 0.34, 16, 6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.font = `${Math.max(9, fw * 0.011)}px Montserrat, sans-serif`; ctx.textAlign = 'center';
+        ctx.fillText('app.jamminstudio.co/project/our-new-music', fx + fw / 2, fy + 20);
+        ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `${Math.max(11, fw * 0.014)}px Montserrat, sans-serif`;
+        ctx.fillText('Project / Our new music', fx + fw / 2, fy + fh * 0.11);
+        // ruler and playhead
+        ctx.fillStyle = '#262626'; ctx.fillRect(ix, ty0 - fh * 0.05, iw, fh * 0.035);
+        ctx.strokeStyle = 'rgba(255,255,255,.08)';
+        for (let i = 0; i <= 10; i++) { const x = ix + iw * i / 10; ctx.beginPath(); ctx.moveTo(x, ty0 - fh * 0.05); ctx.lineTo(x, ty0 + th * TR.length); ctx.stroke(); }
+        TR.forEach(([name, col], k) => {
+          const y = ty0 + th * k + th / 2;
+          ctx.strokeStyle = col; ctx.globalAlpha = kC * 0.55; ctx.beginPath(); ctx.moveTo(fx + 8, y); ctx.lineTo(fx + fw - 8, y); ctx.stroke();
+          ctx.globalAlpha = kC; ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.font = `${Math.max(9, fw * 0.012)}px Montserrat, sans-serif`;
+          ctx.fillText(name, fx + fw * 0.02, y - 6);
+        });
+        ctx.globalAlpha = 1;
+      }
+      const ph = ix + iw * ((t * 0.08) % 1);
+      // the other takes slide in, one after the other
+      TR.forEach(([, col], k) => {
+        if (k === 3) return;
+        const kk = ss(0.55 + k * 0.05, 0.75 + k * 0.05, p); if (!kk) return;
+        const [x, y, w, h] = clip(k), dx = (k % 2 ? 1 : -1) * (1 - kk) * W * 0.6;
+        ctx.globalAlpha = kk; ctx.fillStyle = col + '1f'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+        rr(x + dx, y, w, h, 8); ctx.fill(); ctx.stroke();
+        bars(x + dx, y, w, h, col, k + 1, kC > 0.9 && ph > x && ph < x + w ? 1 : 0);
+        ctx.globalAlpha = 1;
+      });
+      // the take: the wave, caught in a block, sent to its track
+      const cx = W / 2, cy = (H / 2) - H * 0.05, hb = head.getBoundingClientRect().bottom - cv.getBoundingClientRect().top;
+      const lowA = Math.min(H * 0.2, (H * 0.82 - hb) / 2.2), lowMid = Math.max(H * 0.62, hb + lowA * 1.3);
+      const bw0 = Math.min(W * 0.46, 520), bh0 = Math.min(H * 0.2, 150);
+      const [tx, tyy, tw, thh] = clip(3);
+      const bx = mix(cx - bw0 / 2, tx, kC), by = mix(cy - bh0 / 2, tyy, kC), bw = mix(bw0, tw, kC), bh = mix(bh0, thh, kC);
+      const L = mix(0, bx, kB), R = mix(W, bx + bw, kB);
+      if (kB > 0) {
+        ctx.globalAlpha = kB; ctx.fillStyle = PINK + '24'; ctx.strokeStyle = PINK; ctx.lineWidth = 2;
+        rr(mix(cx, bx, kB), mix(cy, by, kB), mix(0, bw, kB), mix(0, bh, kB), 10); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      const kBars = ss(0.4, 0.5, p);
+      if (kBars > 0) { ctx.globalAlpha = kBars; bars(bx, by, bw, bh, PINK, 4, kC > 0.9 && ph > bx && ph < bx + bw ? 1 : 0); ctx.globalAlpha = 1; }
+      if (kBars < 1) {
+        // flowing lines, like a signal on an old scope
+        const kUp = ss(0.04, 0.2, p), A = mix(mix(lowA, H * 0.2, kUp), bh * 0.4, kB), mid = mix(mix(lowMid, cy, kUp), by + bh / 2, kB);
+        for (let i = 2; i >= 0; i--) {
+          ctx.globalAlpha = (1 - kBars) * (i ? 0.18 / i : 1);
+          ctx.strokeStyle = i ? PINK : '#fff'; ctx.lineWidth = i ? 1 : 2;
+          ctx.shadowColor = '#fff'; ctx.shadowBlur = i ? 0 : 12;
+          ctx.beginPath();
+          for (let x = L; x <= R; x += 2) {
+            const u = (x - L) / Math.max(1, R - L), env = Math.sin(Math.PI * u) ** (0.6 + kB * 2);
+            const y = mid + amp(u, t - i * 0.06, i) * A * env * (1 + i * 0.15);
+            x === L ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      }
+      if (kC > 0.95) { ctx.fillStyle = '#fff'; ctx.fillRect(ph, ty0 - fh * 0.05, 1.5, th * TR.length + fh * 0.05); }
+      // and the real studio, at the end
+      if (kShot > 0 && shot.complete && shot.naturalWidth) {
+        ctx.globalAlpha = kShot;
+        ctx.save(); rr(fx, fy, fw, fh, 14); ctx.clip(); ctx.drawImage(shot, fx, fy, fw, fh); ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+      if (on && !reduceMotion) raf = requestAnimationFrame(draw);
+    }
+    const onS = () => { if (reduceMotion || !on) draw(); };
+    const vio = new IntersectionObserver(es => es.forEach(e => {
+      on = e.isIntersecting; cancelAnimationFrame(raf);
+      if (on) { size(); draw(); }
+    }), { root: scroller });
+    vio.observe(sec);
+    const onR = () => { size(); draw(); };
+    addEventListener('resize', onR); scroller.addEventListener('scroll', onS, { passive: true });
+    shot.onload = () => draw();
+    size(); draw();
+    cleanups.push(() => { vio.disconnect(); on = false; cancelAnimationFrame(raf); removeEventListener('resize', onR); scroller.removeEventListener('scroll', onS); });
   }
 
   // ------------------------------------------------------------ show a company
@@ -399,6 +542,7 @@
   }
 
   function wire() {
+    story.querySelectorAll('[data-scrolly]').forEach(sec => scrolly(sec, P[C[current].items[0]]));
     // reveal on scroll
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }

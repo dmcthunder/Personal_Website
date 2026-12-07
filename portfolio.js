@@ -65,7 +65,7 @@
     c.items.forEach(i => {
       const p = P[i];
       add(p.image, p.name);
-      (p.story || []).forEach(b => (b.images || []).forEach(m => add(m.src, m.caption)));
+      (p.story || []).forEach(b => (b.images || []).forEach(m => m.bento !== false && add(m.src, m.caption)));
       p.flow.forEach(s => add(s.image, s.title));
       if (p.compare) { add(p.compare.before, 'Before'); add(p.compare.after, 'After'); }
       (p.jobs || []).forEach(j => j.screens.forEach(sc => add(sc.src, sc.title)));
@@ -347,7 +347,7 @@
       </header>`;
     const sc = first.scrolly;
     return `
-      ${sc ? `<section class="pf-sc" data-scrolly aria-label="${esc(c.name)}, told in sound">
+      ${sc ? `<section class="pf-sc" data-scrolly aria-label="${esc(c.name)}, a story told as you scroll">
         <div class="pf-sc__stage"><canvas aria-hidden="true"></canvas>${head}
           ${sc.map(t => `<p class="pf-sc__cap">${esc(t)}</p>`).join('')}
           <p class="pf-sc__hint" aria-hidden="true"><i></i>Scroll</p></div>
@@ -362,29 +362,59 @@
       </button>`;
   }
 
-  // ------------------------------------------------------------ Jammin': waves become takes, takes become the studio
+  // ------------------------------------------------------------ scroll stories: a sticky canvas the page scrolls through
+  // The shell handles progress, the header, captions and the frame loop; each scene paints one frame.
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const mix = (a, b, k) => a + (b - a) * k;
+  const seed = n => { const x = Math.sin(n * 91.7) * 43758.5; return x - Math.floor(x); };
+
   function scrolly(sec, p) {
     const cv = $('canvas', sec), ctx = cv.getContext('2d');
     const caps = [...sec.querySelectorAll('.pf-sc__cap')], head = $('.pf-co', sec), hint = $('.pf-sc__hint', sec);
-    const shot = new Image(); shot.src = p.image;
-    const PINK = '#FF76A2';
-    const TR = [ // track name, colour, clip start and length (share of the timeline)
-      ['Bass', '#4FB3F5', 0.04, 0.34], ['Electric Guitar', '#59D19A', 0.30, 0.30], ['Drums', '#F2665A', 0.18, 0.16],
-      ['Saxophone', PINK, 0.52, 0.32], ['Mic', '#9C88F0', 0.10, 0.44]];
-    const seed = n => { const x = Math.sin(n * 91.7) * 43758.5; return x - Math.floor(x); };
-    const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const mix = (a, b, k) => a + (b - a) * k;
-    let W = 0, H = 0, raf = 0, on = false, t0 = performance.now();
+    let W = 0, H = 0, raf = 0, on = false;
+    const t0 = performance.now();
+    const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, h / 2, w / 2))); };
+    const g = { ctx, rr, head, cv, redraw: () => draw() };
+    const paint = (p.scrollyScene === 'paper' ? paperScene : soundScene)(g, p);
     const size = () => {
-      const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+      const d = Math.min(2, devicePixelRatio || 1);
       sec.style.setProperty('--sch', scroller.clientHeight + 'px');
-      const r2 = cv.getBoundingClientRect(); W = r2.width; H = r2.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+      const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
     };
     const prog = () => {
       const r = sec.getBoundingClientRect(), s = scroller.getBoundingClientRect();
       return Math.min(1, Math.max(0, (s.top - r.top) / Math.max(1, r.height - s.height)));
     };
-    const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(r, h / 2, w / 2)); };
+    function draw() {
+      const pr = prog(), t = (performance.now() - t0) / 1000;
+      ctx.clearRect(0, 0, W, H);
+      head.style.opacity = String(1 - ss(0.02, 0.16, pr));
+      head.style.transform = `translateY(${-ss(0.02, 0.16, pr) * 40}px)`;
+      const ci = pr < 0.3 ? 0 : pr < 0.6 ? 1 : 2;
+      caps.forEach((c, i) => c.classList.toggle('is-on', i === ci && pr > 0.06));
+      hint.style.opacity = String(1 - ss(0.01, 0.06, pr));
+      paint(pr, t, W, H);
+      if (on && !reduceMotion) raf = requestAnimationFrame(draw);
+    }
+    const onS = () => { if (reduceMotion || !on) draw(); };
+    const vio = new IntersectionObserver(es => es.forEach(e => {
+      on = e.isIntersecting; cancelAnimationFrame(raf);
+      if (on) { size(); draw(); }
+    }), { root: scroller });
+    vio.observe(sec);
+    const onR = () => { size(); draw(); };
+    addEventListener('resize', onR); scroller.addEventListener('scroll', onS, { passive: true });
+    size(); draw();
+    cleanups.push(() => { vio.disconnect(); on = false; cancelAnimationFrame(raf); removeEventListener('resize', onR); scroller.removeEventListener('scroll', onS); });
+  }
+
+  // Jammin': waves become takes, takes become the studio
+  function soundScene({ ctx, rr, head, cv, redraw }, p) {
+    const shot = new Image(); shot.onload = redraw; shot.src = p.image;
+    const PINK = '#FF76A2';
+    const TR = [ // track name, colour, clip start and length (share of the timeline)
+      ['Bass', '#4FB3F5', 0.04, 0.34], ['Electric Guitar', '#59D19A', 0.30, 0.30], ['Drums', '#F2665A', 0.18, 0.16],
+      ['Saxophone', PINK, 0.52, 0.32], ['Mic', '#9C88F0', 0.10, 0.44]];
     // the music: a few voices summed, with a kick every half second
     const amp = (x, t, i) => {
       const beat = Math.exp(-((t * 2) % 1) * 5);
@@ -400,15 +430,8 @@
         rr(x + 6 + i * ((w - 12) / n), y + (h - bh) / 2, Math.max(1.5, (w - 12) / n * 0.5), bh, 2); ctx.fill();
       }
     };
-    function draw() {
-      const p = prog(), t = (performance.now() - t0) / 1000;
-      ctx.clearRect(0, 0, W, H);
+    return (p, t, W, H) => {
       const kB = ss(0.22, 0.48, p), kC = ss(0.52, 0.82, p), kShot = ss(0.88, 0.98, p);
-      head.style.opacity = String(1 - ss(0.02, 0.16, p));
-      head.style.transform = `translateY(${-ss(0.02, 0.16, p) * 40}px)`;
-      const ci = p < 0.3 ? 0 : p < 0.6 ? 1 : 2;
-      caps.forEach((c, i) => c.classList.toggle('is-on', i === ci && p > 0.06));
-      hint.style.opacity = String(1 - ss(0.01, 0.06, p));
       // the studio frame, where everything ends up
       const fw = Math.min(W * 0.94, H * 0.66 * 1.62), fh = fw / 1.62, fx = (W - fw) / 2, fy = (H - fh) / 2 - H * 0.07;
       const ix = fx + fw * 0.16, iw = fw * 0.81, ty0 = fy + fh * 0.2, th = fh * 0.62 / TR.length;
@@ -483,19 +506,136 @@
         ctx.save(); rr(fx, fy, fw, fh, 14); ctx.clip(); ctx.drawImage(shot, fx, fy, fw, fh); ctx.restore();
         ctx.globalAlpha = 1;
       }
-      if (on && !reduceMotion) raf = requestAnimationFrame(draw);
-    }
-    const onS = () => { if (reduceMotion || !on) draw(); };
-    const vio = new IntersectionObserver(es => es.forEach(e => {
-      on = e.isIntersecting; cancelAnimationFrame(raf);
-      if (on) { size(); draw(); }
-    }), { root: scroller });
-    vio.observe(sec);
-    const onR = () => { size(); draw(); };
-    addEventListener('resize', onR); scroller.addEventListener('scroll', onS, { passive: true });
-    shot.onload = () => draw();
-    size(); draw();
-    cleanups.push(() => { vio.disconnect(); on = false; cancelAnimationFrame(raf); removeEventListener('resize', onR); scroller.removeEventListener('scroll', onS); });
+    };
+  }
+
+  // Papertray: a list on paper, written for one, shared with two more, ticked off, and
+  // then it opens out into the app itself, with the phone beside it.
+  function paperScene({ ctx, rr, head, cv, redraw }, p) {
+    const shot = new Image(); shot.onload = redraw; shot.src = p.image;
+    const phoneShot = new Image(); phoneShot.onload = redraw; if (p.scrollyPhone) phoneShot.src = p.scrollyPhone;
+    const FONT = '-apple-system, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif';
+    const GREEN = '#5BC46A', ORANGE = '#EE9B2D', BLUE = '#3478F6';
+    const PEOPLE = { AL: '#5B8DB8', MC: '#B87A6A', JB: '#6A9E94' };
+    // positions are shares of the app's main pane, measured on the real screen (pt-app)
+    const ROWS = [
+      ['Measure the walls and windows', 'MC', 0.193], ['Pick a worktop', 'AL', 0.238],
+      ['Get three quotes from contractors', 'JB', 0.284], ['Book the electrician', 'JB', 0.329, 'Today'],
+      ['Order the tiles', 'MC', 0.394, '24 Oct'], ['Empty the cupboards', 'AL', 0.511],
+      ['Set up a camping stove in the dining room', '', 0.556], ['Turn off the water', 'AL', 0.601, '27 Oct']];
+    const HEADS = [['Planning', 0.146, 0], ['Before the builders arrive', 0.463, 5]];
+    const SIDE = [['Inbox', '#80C5EF', 0.077], ['Today', '#F7C843', 0.121], ['Upcoming', '#E5604A', 0.165], ['Calendar', '#A06CE0', 0.209],
+      ['Anytime', '#78BBC4', 0.253], ['Someday', '#CBA979', 0.297], ['Logbook', GREEN, 0.354]];
+    const AREAS = [['Home', 0.419, 1], ['Kitchen renovation', 0.459], ['Garden', 0.495], ['Studio', 0.545, 1], ['Autumn launch', 0.585], ['Hiring', 0.621]];
+    const SIDE_W = 0.195; // sidebar, as a share of the window
+    const face = (x, y, r, who, a) => {
+      ctx.globalAlpha = a; ctx.fillStyle = PEOPLE[who]; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, r * 0.12); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `600 ${r * 0.78}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(who, x, y + r * 0.04); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    };
+    return (pr, t, W, H) => {
+      const kUp = ss(0.03, 0.2, pr), kC = ss(0.6, 0.8, pr), kPh = ss(0.7, 0.86, pr), kShot = ss(0.88, 0.97, pr);
+      // the app window, where the paper ends up
+      const fw = Math.min(W * 0.94, H * 0.62 * 1.6), fh = fw / 1.6, fx = (W - fw) / 2 - (W > 700 ? fw * 0.04 : 0), fy = (H - fh) / 2 - H * 0.07;
+      const pane = [fx + fw * SIDE_W, fy, fw * (1 - SIDE_W), fh];
+      // the sheet of paper: a card on its own, floating, until it becomes that pane
+      const ch = Math.min(H * 0.58, 500), cw = Math.min(W * 0.9, ch * 1.3);
+      const hb = head.getBoundingClientRect().bottom - cv.getBoundingClientRect().top;
+      const cy0 = mix(Math.max(hb + 24, H * 0.62), (H - ch) / 2 - H * 0.05, kUp) + Math.sin(t * 0.9) * 4 * (1 - kC);
+      const card = [(W - cw) / 2, cy0, cw, ch];
+      const [x, y, w, h] = card.map((v, i) => mix(v, pane[i], kC));
+      const z = mix(1.3, 1, kC), u = h / 1000 * z; // type scale
+      const L = px => x + px * u, R = px => x + w - (1288 - px) * u, Y = s => y + h * s; // px on the 1288 x 1000 pane
+      // the window grows around it: frame, sidebar, traffic lights
+      if (kC > 0) {
+        ctx.globalAlpha = kC;
+        ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 16;
+        ctx.fillStyle = '#ECECEC'; rr(fx, fy, fw, fh, 12); ctx.fill();
+        ctx.shadowColor = 'transparent';
+        const s = fh / 1000, sx = fw / 1600;
+        ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(fx + (31 + i * 28) * sx, fy + 27 * s, 7 * s, 0, 7); ctx.fill(); });
+        ctx.font = `${20 * s}px ${FONT}`; ctx.textBaseline = 'middle';
+        SIDE.forEach(([n, c, yy]) => { ctx.fillStyle = c; rr(fx + 28 * sx, fy + yy * fh - 10 * s, 22 * s, 20 * s, 4 * s); ctx.fill(); ctx.fillStyle = '#222'; ctx.fillText(n, fx + 66 * sx, fy + yy * fh); });
+        ctx.fillStyle = '#d6d6d6'; ctx.fillRect(fx + 20 * sx, fy + 0.326 * fh, 274 * sx, 1); ctx.fillRect(fx + 20 * sx, fy + 0.383 * fh, 274 * sx, 1);
+        ctx.fillStyle = '#dadada'; rr(fx + 22 * sx, fy + 0.441 * fh, 281 * sx, 36 * s, 8 * s); ctx.fill();
+        AREAS.forEach(([n, yy, bold]) => { ctx.fillStyle = '#222'; ctx.font = `${bold ? 600 : 400} ${20 * s}px ${FONT}`; ctx.fillText(n, fx + (bold ? 64 : 66) * sx, fy + yy * fh); });
+        ctx.fillStyle = BLUE; ctx.font = `${14 * s}px ${FONT}`; ctx.fillText('Shared', fx + 230 * sx, fy + 0.419 * fh);
+        ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
+      }
+      // the paper itself
+      ctx.save();
+      if (kC > 0.5) { rr(fx, fy, fw, fh, 12); ctx.clip(); }
+      ctx.shadowColor = `rgba(0,0,0,${0.5 * (1 - kC)})`; ctx.shadowBlur = 50; ctx.shadowOffsetY = 20;
+      ctx.fillStyle = '#fff'; rr(x, y, w, h, mix(14, 0, kC)); ctx.fill();
+      ctx.restore();
+      if (kC > 0) { // square the window's right corners again
+        ctx.save(); rr(fx, fy, fw, fh, 12); ctx.clip(); ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h); ctx.restore();
+      }
+      ctx.save(); rr(x, y, w, h, mix(14, 0, kC)); ctx.clip();
+      // who is in: only Alex at first, then Maya and Jonas come in
+      const kMC = ss(0.3, 0.38, pr), kJB = ss(0.34, 0.42, pr), kShare = ss(0.26, 0.34, pr);
+      const ticks = [0.44, 0.49, 0.54].map(a => ss(a, a + 0.04, pr));
+      const done = ticks.reduce((a, k) => a + k, 0);
+      // title, ring and count
+      const ringR = 13 * u, rx = L(46) , ry = Y(0.059);
+      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = '#e3e3e3'; ctx.beginPath(); ctx.arc(rx, ry, ringR, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#333'; ctx.beginPath(); ctx.arc(rx, ry, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, done / 8)); ctx.stroke();
+      ctx.fillStyle = '#111'; ctx.font = `700 ${34 * u}px ${FONT}`; ctx.textBaseline = 'middle';
+      ctx.fillText('Kitchen renovation', L(77), ry);
+      ctx.fillStyle = '#8a8a8a'; ctx.font = `${17 * u}px ${FONT}`;
+      ctx.fillText(`Home · ${Math.round(done)} of 8 completed`, L(32), Y(0.095));
+      // faces and Share, top right
+      const fr = 15 * u;
+      face(R(1085) + (1 - kShare) * fr * 2.2, Y(0.056), fr, 'AL', 1);
+      face(R(1114) + (1 - kMC) * W * 0.4, Y(0.056) - (1 - kMC) * H * 0.2, fr, 'MC', kMC);
+      face(R(1143) + (1 - kJB) * W * 0.4, Y(0.056) + (1 - kJB) * H * 0.2, fr, 'JB', kJB);
+      ctx.globalAlpha = 0.25 + 0.75 * kShare; ctx.fillStyle = '#E4F1FF'; rr(R(1215) - 41 * u, Y(0.056) - 17 * u, 82 * u, 34 * u, 17 * u); ctx.fill();
+      ctx.fillStyle = BLUE; ctx.font = `500 ${18 * u}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Share', R(1215), Y(0.056)); ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+      // headings and rows, written in as you scroll
+      const kRow = i => ss(0.05 + i * 0.024, 0.08 + i * 0.024, pr);
+      HEADS.forEach(([n, yy, first]) => {
+        const k = ss(0.04 + first * 0.024, 0.06 + first * 0.024, pr); if (!k) return;
+        ctx.globalAlpha = k; ctx.fillStyle = '#222'; ctx.font = `600 ${19 * u}px ${FONT}`; ctx.fillText(n, L(32), Y(yy));
+        ctx.fillStyle = '#e6e6e6'; ctx.fillRect(L(19), Y(yy + 0.02), (w - 38 * u) * k, 1); ctx.globalAlpha = 1;
+      });
+      ROWS.forEach(([txt, who, yy, sub], i) => {
+        const k = kRow(i); if (!k) return;
+        const n = Math.ceil(txt.length * Math.min(1, k * 1.15)), tk = i < 3 ? ticks[i] : 0;
+        const bx = L(75) - 12 * u, by = Y(yy) - 12 * u, bs = 24 * u;
+        ctx.globalAlpha = Math.min(1, k * 3);
+        ctx.strokeStyle = '#9a9a9a'; ctx.lineWidth = 2 * u; rr(bx, by, bs, bs, 6 * u); ctx.stroke();
+        if (tk) {
+          ctx.globalAlpha = tk; ctx.fillStyle = GREEN; rr(bx, by, bs, bs, 6 * u); ctx.fill();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6 * u; ctx.beginPath(); ctx.moveTo(bx + bs * 0.27, by + bs * 0.52); ctx.lineTo(bx + bs * 0.44, by + bs * 0.68); ctx.lineTo(bx + bs * 0.74, by + bs * 0.34); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = tk > 0.5 ? '#9a9a9a' : '#222'; ctx.font = `${20 * u}px ${FONT}`;
+        const s = txt.slice(0, n); ctx.fillText(s, L(102), Y(yy));
+        const tw = ctx.measureText(s).width;
+        if (tk) { ctx.strokeStyle = '#9a9a9a'; ctx.lineWidth = 1.4 * u; ctx.beginPath(); ctx.moveTo(L(102), Y(yy)); ctx.lineTo(L(102) + tw * tk, Y(yy)); ctx.stroke(); }
+        if (k < 1 && Math.sin(t * 9) > 0) { ctx.fillStyle = BLUE; ctx.fillRect(L(102) + tw + 2, Y(yy) - 11 * u, 1.6 * u, 22 * u); }
+        if (sub && k >= 1) { ctx.fillStyle = sub === 'Today' ? ORANGE : '#8a8a8a'; ctx.font = `${sub === 'Today' ? 600 : 400} ${15 * u}px ${FONT}`; ctx.fillText(sub, L(102), Y(yy + 0.025)); }
+        // who it is for, once the project is shared
+        if (who) { const ka = ss(0.38 + i * 0.008, 0.43 + i * 0.008, pr); if (ka) face(R(1242) + (1 - ka) * 30 * u, Y(yy), 13 * u, who, ka); }
+        ctx.globalAlpha = 1;
+      });
+      ctx.textBaseline = 'alphabetic';
+      ctx.restore();
+      // and the real app, then the phone beside it
+      if (kShot > 0 && shot.complete && shot.naturalWidth) {
+        ctx.globalAlpha = kShot; ctx.save(); rr(fx, fy, fw, fh, 12); ctx.clip(); ctx.drawImage(shot, fx, fy, fw, fh); ctx.restore(); ctx.globalAlpha = 1;
+      }
+      if (kPh > 0 && phoneShot.complete && phoneShot.naturalWidth) {
+        const phh = fh * 0.86, pw = phh / 2.17, b = pw * 0.05;
+        const px = mix(W + pw, Math.min(fx + fw - pw * 0.55, W - pw - 12), kPh), py = fy + fh - phh * 0.78;
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+        ctx.fillStyle = '#0b0b0b'; rr(px, py, pw, phh, pw * 0.16); ctx.fill(); ctx.restore();
+        ctx.save(); rr(px + b, py + b, pw - 2 * b, phh - 2 * b, pw * 0.12); ctx.clip();
+        ctx.drawImage(phoneShot, px + b, py + b, pw - 2 * b, phh - 2 * b); ctx.restore();
+        ctx.fillStyle = '#0b0b0b'; rr(px + pw * 0.36, py + b + pw * 0.035, pw * 0.28, pw * 0.08, pw * 0.04); ctx.fill();
+      }
+    };
   }
 
   // ------------------------------------------------------------ show a company

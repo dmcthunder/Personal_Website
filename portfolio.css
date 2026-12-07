@@ -668,6 +668,7 @@
 .pf-beat__media.is-gallery { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
 .pf-beat__media figure { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pf-beat__media figcaption { font-size: 12px; color: rgba(255, 255, 255, 0.45); }
+.pf-beat__media img { max-height: 72svh; width: auto; max-width: 100%; margin: 0 auto; }
 
 .pf-shot {
   display: block;

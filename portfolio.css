@@ -138,6 +138,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #333 transparent;
@@ -151,6 +152,20 @@
 
 .pf__story.is-leaving { opacity: 0; transform: translateY(12px); transition: opacity 0.22s ease, transform 0.22s ease; }
 .pf__story.is-entering { animation: pf-enter 0.6s var(--ease) both; }
+/* moving sideways: the list sits left of a company page, Handcrafted left of Built with AI */
+.pf__story.is-leaving-l, .pf__story.is-leaving-r { opacity: 0; transition: opacity 0.24s ease, transform 0.24s ease; }
+.pf__story.is-leaving-l { transform: translateX(-40px); }
+.pf__story.is-leaving-r { transform: translateX(40px); }
+.pf__story.is-from-r { animation: pf-from-r 0.6s var(--ease) both; }
+.pf-list.is-in-l li, .pf-list ol.is-in-l li { animation-name: pf-from-l; }
+.pf-list ol.is-in-r li { animation-name: pf-from-r; }
+.pf-list.is-in-l .pf-list__head { animation: pf-from-l 0.6s var(--ease) both; }
+.pf-list ol.is-out-l li, .pf-list ol.is-out-r li { animation: pf-to-l 0.24s ease-in both; animation-delay: calc(var(--d) / 4); }
+.pf-list ol.is-out-r li { animation-name: pf-to-r; }
+@keyframes pf-from-r { from { opacity: 0; transform: translateX(56px); } }
+@keyframes pf-from-l { from { opacity: 0; transform: translateX(-56px); } }
+@keyframes pf-to-l { to { opacity: 0; transform: translateX(-40px); } }
+@keyframes pf-to-r { to { opacity: 0; transform: translateX(40px); } }
 @keyframes pf-enter { from { opacity: 0; transform: translateY(24px); } }
 
 .pf-ch {
@@ -981,7 +996,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-reveal] { opacity: 1; transform: none; transition: none; }
-  .pf-hero__name span, .pf__story.is-entering, .pf-spot::after, .pf-scroll-hint i, .pf-list li { animation: none; }
+  .pf-hero__name span, .pf__story.is-entering, .pf__story.is-from-r, .pf-list__head, .pf-spot::after, .pf-scroll-hint i, .pf-list li { animation: none; }
   .pf-visual .draw { animation: none; stroke-dashoffset: 0; }
   .pf-visual__img, .pf-bento__tile.is-img img { animation: none; }
   .pf-bento__tile, .pf-album__item img { transition: none; }

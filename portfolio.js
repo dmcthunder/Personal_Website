@@ -660,48 +660,81 @@
   // ------------------------------------------------------------ the list: one bold row per company
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const when = d => String(d).replace(/\b(\d{2})\/(\d{4})\b/g, (m, mo, y) => `${MON[+mo - 1]} ${y}`);
-  function listHTML(ai) {
-    const rows = C.map((c, ci) => ({ c, ci })).filter(r => r.c.ai === ai);
-    return `<section class="pf-list" aria-label="${ai ? 'Built with AI' : 'Handcrafted'}">
-      <div class="pf-list__head"><div class="pf-shelf" role="tablist" aria-label="Kind of work">${[[false, 'Handcrafted'], [true, 'Built with AI']].map(([a, l]) =>
-        `<button type="button" role="tab" data-shelf="${a}" aria-selected="${a === ai}">${l}<sup>${C.filter(c => c.ai === a).length}</sup></button>`).join('')}</div>
-        <button class="pf__find" type="button" data-find aria-label="Search the portfolio">${LENS}<span>Search</span></button></div>
-      <ol>${rows.map(({ c, ci }, n) => {
-        const first = P[c.items[0]];
-        const logo = c.items.map(i => P[i].logo).find(Boolean);
-        const pos = first.position || first.role || '';
-        return `<li style="--d:${n * 60}ms;--accent:${esc(first.accent)}"><button class="pf-row" type="button" data-open="${ci}">
+  function rowsHTML(ai) {
+    return C.map((c, ci) => ({ c, ci })).filter(r => r.c.ai === ai).map(({ c, ci }, n) => {
+      const first = P[c.items[0]];
+      const logo = c.items.map(i => P[i].logo).find(Boolean);
+      const pos = first.position || first.role || '';
+      return `<li style="--d:${n * 60}ms;--accent:${esc(first.accent)}"><button class="pf-row" type="button" data-open="${ci}">
           <small>${pad(n + 1)}</small>
           <span class="pf-row__name">${logo ? `<img src="${esc(logo)}" alt="" width="40" height="40">` : ''}${esc(c.name)}</span>
           <span class="pf-row__meta">${pos ? `<span>${esc(pos)}</span>` : ''}${first.dates ? `<span>${esc(when(first.dates))}</span>` : ''}</span>
           <span class="pf-row__go" aria-hidden="true">${ICON.arrow}</span>
         </button></li>`;
-      }).join('')}</ol>
+    }).join('');
+  }
+  function listHTML(ai) {
+    return `<section class="pf-list" aria-label="${ai ? 'Built with AI' : 'Handcrafted'}">
+      <div class="pf-list__head"><div class="pf-shelf" role="tablist" aria-label="Kind of work">${[[false, 'Handcrafted'], [true, 'Built with AI']].map(([a, l]) =>
+        `<button type="button" role="tab" data-shelf="${a}" aria-selected="${a === ai}">${l}<sup>${C.filter(c => c.ai === a).length}</sup></button>`).join('')}</div>
+        <button class="pf__find" type="button" data-find aria-label="Search the portfolio">${LENS}<span>Search</span></button></div>
+      <ol>${rowsHTML(ai)}</ol>
     </section>`;
   }
+  // Space reads left to right: Handcrafted, then Built with AI, then a company page.
+  // The first open rises from below; every move after that slides in from the side it comes from.
+  function wireRows() {
+    story.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => show(+b.dataset.open)));
+  }
   function showList(ai, instant) {
+    ai = !!ai;
+    const list = $('.pf-list', story);
+    // switching shelves: the header stays, only the rows slide across
+    if (list && current < 0 && !instant && !reduceMotion) {
+      if (ai === shelf) return;
+      const ol = $('ol', list);
+      const out = ai ? 'l' : 'r', inn = ai ? 'r' : 'l';
+      shelf = ai;
+      list.setAttribute('aria-label', ai ? 'Built with AI' : 'Handcrafted');
+      list.querySelectorAll('[data-shelf]').forEach(b => b.setAttribute('aria-selected', String((b.dataset.shelf === 'true') === ai)));
+      ol.className = 'is-out-' + out;
+      clearTimeout(showList.t);
+      showList.t = setTimeout(() => {
+        ol.className = 'is-in-' + inn;
+        ol.innerHTML = rowsHTML(ai);
+        wireRows();
+      }, 240);
+      const h = '#portfolio' + (ai ? '/built-with-ai' : '');
+      if (location.hash !== h) history.replaceState(null, '', h);
+      return;
+    }
+    const back = current >= 0 && !!story.innerHTML;
     const swap = () => {
       stopAll();
-      current = -1; shelf = !!ai;
+      current = -1; shelf = ai;
       root.style.setProperty('--accent', '#ffffff');
       root.style.setProperty('--loader', '#ffffff');
       root.classList.remove('pf-light-accent');
       story.innerHTML = listHTML(shelf);
-      story.classList.remove('is-leaving');
-      if (!reduceMotion) { story.classList.remove('is-entering'); void story.offsetWidth; story.classList.add('is-entering'); }
-      story.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => show(+b.dataset.open)));
-      story.querySelectorAll('[data-shelf]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.shelf === 'true'; if (a !== shelf) showList(a); }));
+      story.classList.remove('is-leaving', 'is-leaving-r', 'is-entering', 'is-from-r');
+      if (!reduceMotion) {
+        if (back) $('.pf-list', story).classList.add('is-in-l');
+        else { void story.offsetWidth; story.classList.add('is-entering'); }
+      }
+      wireRows();
+      story.querySelectorAll('[data-shelf]').forEach(b => b.addEventListener('click', () => showList(b.dataset.shelf === 'true')));
       showGroup();
       scroller.scrollTop = 0; onScroll();
       const h = '#portfolio' + (shelf ? '/built-with-ai' : '');
       if (location.hash !== h) history.replaceState(null, '', h);
     };
     if (instant || reduceMotion) swap();
-    else { story.classList.add('is-leaving'); setTimeout(swap, 220); }
+    else { story.classList.add(back ? 'is-leaving-r' : 'is-leaving'); setTimeout(swap, 240); }
   }
 
   // ------------------------------------------------------------ show a company
   function show(ci, pid, instant) {
+    const fwd = current < 0 && !!$('.pf-list', story); // from the list, the company page comes in from the right
     const swap = () => {
       stopAll();
       current = ci;
@@ -711,8 +744,8 @@
       root.style.setProperty('--scene-bg', first.bg);
       root.classList.toggle('pf-light-accent', !!first.light);
       story.innerHTML = render(ci);
-      story.classList.remove('is-leaving');
-      if (!reduceMotion) { story.classList.remove('is-entering'); void story.offsetWidth; story.classList.add('is-entering'); }
+      story.classList.remove('is-leaving', 'is-leaving-l', 'is-entering', 'is-from-r');
+      if (!reduceMotion) { void story.offsetWidth; story.classList.add(fwd ? 'is-from-r' : 'is-entering'); }
       tabs.querySelectorAll('.pf__tab').forEach((t, k) => t.setAttribute('aria-selected', k === ci ? 'true' : 'false'));
       showGroup();
       placePill();
@@ -725,7 +758,7 @@
     };
     if (ci === current) { if (pid) jump(pid); return; }
     if (instant || reduceMotion || !story.innerHTML) swap();
-    else { story.classList.add('is-leaving'); setTimeout(swap, 220); }
+    else { story.classList.add(fwd ? 'is-leaving-l' : 'is-leaving'); setTimeout(swap, fwd ? 240 : 220); }
   }
 
   function setHash(id) {

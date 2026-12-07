@@ -30,6 +30,7 @@
   const tabs = $('.pf__tabs');
   tabs.hidden = true; // companies are picked from the list now, not from the bar
   const brand = $('.pf__brand');
+  const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   let shelf = false;        // which list: by hand (false) or built with AI (true)
   brand.addEventListener('click', e => { if (e.target.closest('[data-crumb]')) showList(shelf); });
   const scroller = $('.pf__scroll');
@@ -662,8 +663,9 @@
   function listHTML(ai) {
     const rows = C.map((c, ci) => ({ c, ci })).filter(r => r.c.ai === ai);
     return `<section class="pf-list" aria-label="${ai ? 'Built with AI' : 'Handcrafted'}">
-      <div class="pf-shelf" role="tablist" aria-label="Kind of work">${[[false, 'Handcrafted'], [true, 'Built with AI']].map(([a, l]) =>
+      <div class="pf-list__head"><div class="pf-shelf" role="tablist" aria-label="Kind of work">${[[false, 'Handcrafted'], [true, 'Built with AI']].map(([a, l]) =>
         `<button type="button" role="tab" data-shelf="${a}" aria-selected="${a === ai}">${l}<sup>${C.filter(c => c.ai === a).length}</sup></button>`).join('')}</div>
+        <button class="pf__find" type="button" data-find aria-label="Search the portfolio">${LENS}<span>Search</span></button></div>
       <ol>${rows.map(({ c, ci }, n) => {
         const first = P[c.items[0]];
         const logo = c.items.map(i => P[i].logo).find(Boolean);
@@ -1101,11 +1103,6 @@
   protoLayer.addEventListener('click', e => { if (e.target.closest('[data-pf-dismiss]')) closeProto(); });
 
   // ------------------------------------------------------------ search: type a tool, a company or a term
-  const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
-  const findBtn = document.createElement('button');
-  findBtn.type = 'button'; findBtn.className = 'pf__find'; findBtn.setAttribute('aria-label', 'Search the portfolio');
-  findBtn.innerHTML = `${LENS}<span class="only-fine">Search</span>`;
-  $('[data-pf-close]').before(findBtn);
   const find = document.createElement('div');
   find.className = 'pf-layer pf-find'; find.hidden = true;
   find.innerHTML = `<div class="pf-find__glow" aria-hidden="true"></div><div class="pf-layer__scrim" data-find-close></div>
@@ -1197,8 +1194,8 @@
     fIn.value = ''; runFind();
     setTimeout(() => fIn.focus(), 30);
   }
-  function closeFind() { find.hidden = true; findBtn.focus({ preventScroll: true }); }
-  findBtn.addEventListener('click', openFind);
+  function closeFind() { find.hidden = true; const b = $('[data-find]', story); if (b) b.focus({ preventScroll: true }); }
+  story.addEventListener('click', e => { if (e.target.closest('[data-find]')) openFind(); });
   fIn.addEventListener('input', runFind);
   fIn.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const b = $('[data-hit]', fList); if (b) b.click(); }

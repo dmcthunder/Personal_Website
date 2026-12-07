@@ -24,7 +24,7 @@
 /* ------------------------------------------------------------------ top bar */
 .pf__bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 24px;
   padding: 20px max(24px, (100% - 1200px) / 2);
@@ -53,7 +53,8 @@
 
 /* ------------------------------------------------------------------ the list of companies */
 .pf-list { padding: 72px 0 24px; }
-.pf-shelf { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 0 0 28px; }
+.pf-list__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 28px; }
+.pf-shelf { display: flex; flex-wrap: wrap; gap: 4px 32px; min-width: 0; }
 .pf-shelf button { padding: 0; border: 0; background: none; font: inherit; font-size: clamp(22px, 2.6vw, 36px); font-weight: 600; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.28); cursor: pointer; transition: color 0.3s var(--ease); }
 .pf-shelf button sup { margin-left: 4px; font-size: 0.42em; font-weight: 400; vertical-align: 0.9em; }
 .pf-shelf button:hover { color: rgba(255, 255, 255, 0.6); }
@@ -991,7 +992,7 @@
 .pf-proj__hero:has(> :only-child) { grid-template-columns: 1fr; }
 
 /* ------------------------------------------------------------------ search */
-.pf__find { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid #2a2a2a; border-radius: 100px; background: #161616; color: rgba(255, 255, 255, 0.75); font: inherit; font-size: 13px; cursor: pointer; transition: color 0.2s, border-color 0.2s; }
+.pf__find { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid #2a2a2a; border-radius: 100px; background: #161616; color: rgba(255, 255, 255, 0.75); font: inherit; font-size: 13px; cursor: pointer; transition: color 0.2s, border-color 0.2s; }
 .pf__find:hover { color: #fff; border-color: #444; }
 .pf__find:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
 .pf.is-gated .pf__find { visibility: hidden; }
@@ -1035,8 +1036,9 @@
 .pf-find__results mark { background: none; color: #fff; font-weight: 600; }
 @media (max-width: 860px) {
   .pf-find { padding-top: 10svh; }
-  .pf__find { padding: 0 9px; }
+  .pf__find { padding: 0 12px; }
   .pf__find span { display: none; }
+  .pf-shelf { gap: 2px 18px; }
   .pf-find__field { height: 52px; }
   .pf-find__field input { font-size: 17px; }
   .pf-find__results button { grid-template-columns: 32px minmax(0, 1fr); }

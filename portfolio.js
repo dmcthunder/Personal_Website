@@ -35,6 +35,12 @@
   brand.addEventListener('click', e => { if (e.target.closest('[data-crumb]')) showList(shelf); });
   const scroller = $('.pf__scroll');
   const story = $('.pf__story');
+  // The shelves double as the breadcrumb: on a company page the other shelf folds away
+  // and "/ Company" slides in next to the one you came from.
+  const crumbs = document.createElement('nav');
+  crumbs.className = 'pf-crumbs';
+  crumbs.setAttribute('aria-label', 'Where you are');
+  story.before(crumbs);
   const bar = $('.pf__progress span');
   const lockLayer = $('.pf-lock');
   const protoLayer = $('.pf-proto');
@@ -101,9 +107,28 @@
   function showGroup() {
     const ai = current >= 0 ? C[current].ai : shelf;
     if (current >= 0) shelf = ai;
-    brand.innerHTML = '<img src="assets/crown.gif" alt="" width="24" height="24">' + (current < 0
-      ? `<b>Projects</b>`
-      : `<button type="button" data-crumb>Projects</button><i aria-hidden="true">/</i><b>${esc(C[current].name)}</b>`);
+    brand.innerHTML = '<img src="assets/crown.gif" alt="" width="24" height="24"><b>Projects</b>';
+    if (!crumbs.firstChild) {
+      crumbs.innerHTML = `<div class="pf-crumbs__trail">${[[false, 'Handcrafted'], [true, 'Built with AI']].map(([a, l]) =>
+        `<span class="pf-crumbs__shelf" data-for="${a}"><button type="button" data-shelf="${a}">${l}<sup>${C.filter(c => c.ai === a).length}</sup></button></span>`).join('')}
+        <span class="pf-crumbs__co"><i aria-hidden="true">/</i><b></b></span></div>
+        <button class="pf__find" type="button" data-find aria-label="Search the portfolio">${LENS}<span>Search</span></button>`;
+      crumbs.addEventListener('click', e => {
+        const b = e.target.closest('[data-shelf]');
+        if (b) showList(b.dataset.shelf === 'true');
+        else if (e.target.closest('[data-find]')) openFind();
+      });
+    }
+    const deep = current >= 0;
+    crumbs.classList.toggle('is-deep', deep);
+    if (deep) $('.pf-crumbs__co b', crumbs).textContent = C[current].name;
+    crumbs.querySelectorAll('.pf-crumbs__shelf').forEach(w => {
+      const on = (w.dataset.for === 'true') === ai, b = $('button', w);
+      w.classList.toggle('is-on', on);
+      b.setAttribute('aria-current', on ? (deep ? 'false' : 'page') : 'false');
+      if (deep && !on) b.tabIndex = -1; else b.removeAttribute('tabindex');
+      b.setAttribute('aria-label', deep && on ? `Back to ${b.firstChild.textContent}` : b.firstChild.textContent);
+    });
     tabs.querySelectorAll('.pf__tab').forEach(t => { t.hidden = (t.dataset.ai === 'true') !== ai; });
   }
   function placePill() {
@@ -675,9 +700,6 @@
   }
   function listHTML(ai) {
     return `<section class="pf-list" aria-label="${ai ? 'Built with AI' : 'Handcrafted'}">
-      <div class="pf-list__head"><div class="pf-shelf" role="tablist" aria-label="Kind of work">${[[false, 'Handcrafted'], [true, 'Built with AI']].map(([a, l]) =>
-        `<button type="button" role="tab" data-shelf="${a}" aria-selected="${a === ai}">${l}<sup>${C.filter(c => c.ai === a).length}</sup></button>`).join('')}</div>
-        <button class="pf__find" type="button" data-find aria-label="Search the portfolio">${LENS}<span>Search</span></button></div>
       <ol>${rowsHTML(ai)}</ol>
     </section>`;
   }
@@ -696,7 +718,7 @@
       const out = ai ? 'l' : 'r', inn = ai ? 'r' : 'l';
       shelf = ai;
       list.setAttribute('aria-label', ai ? 'Built with AI' : 'Handcrafted');
-      list.querySelectorAll('[data-shelf]').forEach(b => b.setAttribute('aria-selected', String((b.dataset.shelf === 'true') === ai)));
+      showGroup();
       ol.className = 'is-out-' + out;
       clearTimeout(showList.t);
       showList.t = setTimeout(() => {
@@ -722,7 +744,6 @@
         else { void story.offsetWidth; story.classList.add('is-entering'); }
       }
       wireRows();
-      story.querySelectorAll('[data-shelf]').forEach(b => b.addEventListener('click', () => showList(b.dataset.shelf === 'true')));
       showGroup();
       scroller.scrollTop = 0; onScroll();
       const h = '#portfolio' + (shelf ? '/built-with-ai' : '');
@@ -1227,8 +1248,7 @@
     fIn.value = ''; runFind();
     setTimeout(() => fIn.focus(), 30);
   }
-  function closeFind() { find.hidden = true; const b = $('[data-find]', story); if (b) b.focus({ preventScroll: true }); }
-  story.addEventListener('click', e => { if (e.target.closest('[data-find]')) openFind(); });
+  function closeFind() { find.hidden = true; const b = $('[data-find]', crumbs); if (b) b.focus({ preventScroll: true }); }
   fIn.addEventListener('input', runFind);
   fIn.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const b = $('[data-hit]', fList); if (b) b.click(); }

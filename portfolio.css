@@ -78,6 +78,16 @@
 .pf__tab:hover { color: #fff; }
 .pf__tab[aria-selected="true"] { color: #fff; }
 .pf__tab:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
+.pf__tab[hidden] { display: none; }
+
+/* two shelves of work: by hand, and built with AI */
+.pf__groups { flex: none; display: inline-flex; padding: 3px; border: 1px solid #242424; border-radius: 100px; background: #151515; }
+.pf__groups[hidden] { display: none; }
+.pf__groups button { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 0; border-radius: 100px; background: none; color: rgba(255, 255, 255, 0.55); font: inherit; font-size: 12px; white-space: nowrap; transition: background-color 0.3s var(--ease), color 0.3s var(--ease); }
+.pf__groups button small { font-size: 10px; font-variant-numeric: tabular-nums; opacity: 0.6; }
+.pf__groups button:hover { color: #fff; }
+.pf__groups button[aria-pressed="true"] { background: #fff; color: #111; }
+.pf__groups button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
 
 .pf__pill {
   position: absolute;
@@ -915,6 +925,8 @@
   .pf__bar { flex-wrap: wrap; gap: 12px 16px; padding: 14px 16px; }
   .pf__brand span { display: none; }
   .pf__tabs { order: 3; flex-basis: 100%; justify-content: flex-start; }
+  .pf__groups { order: 3; }
+  .pf__groups + .pf__tabs { order: 4; }
   .pf__bar .modal__close { margin-left: auto; }
   .pf__story { width: calc(100% - 32px); }
   .pf-co { padding: 48px 0 32px; }

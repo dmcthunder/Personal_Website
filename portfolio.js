@@ -28,6 +28,15 @@
 
   const shell = $('.pf__shell');
   const tabs = $('.pf__tabs');
+  const groups = document.createElement('div');
+  groups.className = 'pf__groups'; groups.setAttribute('role', 'group'); groups.setAttribute('aria-label', 'Kind of work');
+  tabs.before(groups);
+  groups.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const ai = b.dataset.ai === 'true';
+    if (C[current] && C[current].ai === ai) return;
+    show(C.findIndex(c => c.ai === ai));
+  });
   const scroller = $('.pf__scroll');
   const story = $('.pf__story');
   const bar = $('.pf__progress span');
@@ -80,12 +89,26 @@
     P.forEach((p, i) => {
       const name = p.company || p.client || p.name;
       let c = C.find(x => x.name === name);
-      if (!c) C.push(c = { name, items: [] });
+      if (!c) C.push(c = { name, items: [], ai: false });
       c.items.push(i);
+      if (p.ai) c.ai = true;
     });
+    // two shelves: the work made by hand, then what was built with AI; numbered within each
+    C = [...C.filter(c => !c.ai), ...C.filter(c => c.ai)];
+    C.forEach(c => { const g = C.filter(x => x.ai === c.ai); c.n = g.indexOf(c); c.of = g.length; });
     tabs.innerHTML = '<span class="pf__pill" aria-hidden="true"></span>' + C.map((c, n) =>
-      `<button class="pf__tab" type="button" role="tab" data-c="${n}" aria-selected="false"><small>${pad(n + 1)}</small>${esc(c.name)}</button>`).join('');
+      `<button class="pf__tab" type="button" role="tab" data-c="${n}" data-ai="${c.ai}" aria-selected="false"><small>${pad(c.n + 1)}</small>${esc(c.name)}</button>`).join('');
     pill = $('.pf__pill');
+    groups.hidden = !C.some(c => c.ai) || C.every(c => c.ai);
+    groups.innerHTML = [[false, 'Handcrafted'], [true, 'Built with AI']].map(([ai, l]) =>
+      `<button type="button" data-ai="${ai}" aria-pressed="false">${l}<small>${C.filter(c => c.ai === ai).length}</small></button>`).join('');
+  }
+  // next and previous stay on the current shelf
+  const step = d => { const g = C.filter(c => c.ai === C[current].ai); return C.indexOf(g[(g.indexOf(C[current]) + d + g.length) % g.length]); };
+  function showGroup() {
+    const ai = C[current] && C[current].ai;
+    tabs.querySelectorAll('.pf__tab').forEach(t => { t.hidden = (t.dataset.ai === 'true') !== ai; });
+    groups.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.ai === 'true') === ai)));
   }
   function placePill() {
     const t = tabs.querySelector('[aria-selected="true"]');
@@ -335,12 +358,12 @@
     const c = C[ci];
     const first = P[c.items[0]];
     const multi = c.items.length > 1;
-    const next = C[(ci + 1) % C.length];
+    const next = C[step(1)] || C[(ci + 1) % C.length];
     gallery = screensOf(c);
     const logo = c.items.map(i => P[i].logo).find(Boolean);
     const head = `
       <header class="pf-co">
-        <p class="pf-hero__count">${logo ? `<img src="${esc(logo)}" alt="" width="32" height="32">` : ''}${pad(ci + 1)} / ${pad(C.length)}</p>
+        <p class="pf-hero__count">${logo ? `<img src="${esc(logo)}" alt="" width="32" height="32">` : ''}${pad(c.n + 1)} / ${pad(c.of)}</p>
         <h2 class="pf-hero__name ${c.name.length > 14 ? 'is-long' : ''}" id="pf-title">${letters(c.name)}</h2>
         <p class="pf-hero__summary" data-reveal>${esc(first.summary)}</p>
         ${multi ? `<p class="pf-co__count" data-reveal>${c.items.length} projects: ${c.items.map(i => esc(P[i].name)).join(', ')}</p>` : ''}
@@ -652,6 +675,7 @@
       story.classList.remove('is-leaving');
       if (!reduceMotion) { story.classList.remove('is-entering'); void story.offsetWidth; story.classList.add('is-entering'); }
       tabs.querySelectorAll('.pf__tab').forEach((t, k) => t.setAttribute('aria-selected', k === ci ? 'true' : 'false'));
+      showGroup();
       placePill();
       const sel = tabs.querySelector('[aria-selected="true"]');
       if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -781,7 +805,7 @@
     story.querySelectorAll('[data-proto]').forEach(b => b.addEventListener('click', () => openProto(byId(b.dataset.proto), b)));
     story.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => openZoom(Math.max(0, gallery.findIndex(g => g.src === b.dataset.zoom)), b)));
     story.querySelectorAll('[data-album]').forEach(b => b.addEventListener('click', () => openZoom(0, b)));
-    $('[data-next]', story).addEventListener('click', () => show((current + 1) % C.length));
+    $('[data-next]', story).addEventListener('click', () => show(step(1)));
   }
 
   function settle(el, target, barEl) {
@@ -1155,7 +1179,7 @@
     }
     if (top === shell && e.target.tagName !== 'INPUT' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('.pf__tabs')) {
       e.preventDefault();
-      show((current + (e.key === 'ArrowRight' ? 1 : C.length - 1)) % C.length);
+      show(step(e.key === 'ArrowRight' ? 1 : -1));
       const sel = tabs.querySelector('[aria-selected="true"]'); if (sel) sel.focus();
       return;
     }

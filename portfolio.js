@@ -28,18 +28,9 @@
 
   const shell = $('.pf__shell');
   const tabs = $('.pf__tabs');
-  const groups = document.createElement('div');
-  groups.className = 'pf__groups'; groups.setAttribute('role', 'group'); groups.setAttribute('aria-label', 'Kind of work');
-  tabs.before(groups);
   tabs.hidden = true; // companies are picked from the list now, not from the bar
   const brand = $('.pf__brand');
   let shelf = false;        // which list: by hand (false) or built with AI (true)
-  groups.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    const ai = b.dataset.ai === 'true';
-    if (current < 0 && shelf === ai) return;
-    showList(ai);
-  });
   brand.addEventListener('click', e => { if (e.target.closest('[data-crumb]')) showList(shelf); });
   const scroller = $('.pf__scroll');
   const story = $('.pf__story');
@@ -103,9 +94,6 @@
     tabs.innerHTML = '<span class="pf__pill" aria-hidden="true"></span>' + C.map((c, n) =>
       `<button class="pf__tab" type="button" role="tab" data-c="${n}" data-ai="${c.ai}" aria-selected="false"><small>${pad(c.n + 1)}</small>${esc(c.name)}</button>`).join('');
     pill = $('.pf__pill');
-    groups.hidden = !C.some(c => c.ai) || C.every(c => c.ai);
-    groups.innerHTML = [[false, 'Handcrafted'], [true, 'Built with AI']].map(([ai, l]) =>
-      `<button type="button" data-ai="${ai}" aria-pressed="false">${l}<small>${C.filter(c => c.ai === ai).length}</small></button>`).join('');
   }
   // next and previous stay on the current shelf
   const step = d => { const g = C.filter(c => c.ai === C[current].ai); return C.indexOf(g[(g.indexOf(C[current]) + d + g.length) % g.length]); };
@@ -116,7 +104,6 @@
       ? `<b>Projects</b>`
       : `<button type="button" data-crumb>Projects</button><i aria-hidden="true">/</i><b>${esc(C[current].name)}</b>`);
     tabs.querySelectorAll('.pf__tab').forEach(t => { t.hidden = (t.dataset.ai === 'true') !== ai; });
-    groups.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.ai === 'true') === ai)));
   }
   function placePill() {
     const t = tabs.querySelector('[aria-selected="true"]');
@@ -197,14 +184,14 @@
   function bento(c) {
     const shots = screensOf(c);
     const tiles = [];
-    shots.slice(0, 3).forEach((s, n) => tiles.push({ kind: 'img', size: n === 0 ? 'xl' : 'wide', ...s }));
+    shots.slice(0, 2).forEach(s => tiles.push({ kind: 'img', size: 'xl', ...s }));
     c.items.forEach(i => {
       const p = P[i], f = real && real[p.id];
       p.metrics.forEach((m, k) => { if (f && f[k] != null && tiles.filter(t => t.kind === 'stat').length < 2) tiles.push({ kind: 'stat', v: f[k], l: m.label, verified: m.verified }); });
     });
     const quote = c.items.map(i => (P[i].story || []).find(b => b.quote)).find(Boolean);
     if (quote) tiles.push({ kind: 'quote', size: 'wide', text: quote.quote });
-    shots.slice(3).forEach(s => { if (tiles.length < 6) tiles.push({ kind: 'img', ...s }); });
+    shots.slice(2, 4).forEach(s => { if (tiles.length < 6) tiles.push({ kind: 'img', size: 'xl', ...s }); });
     c.items.forEach(i => {
       const o = P[i].outcomes.find(o => !tiles.some(t => t.text === o));
       if (o && tiles.length < 6) tiles.push({ kind: 'note', l: P[i].name, text: o });
@@ -675,7 +662,8 @@
   function listHTML(ai) {
     const rows = C.map((c, ci) => ({ c, ci })).filter(r => r.c.ai === ai);
     return `<section class="pf-list" aria-label="${ai ? 'Built with AI' : 'Handcrafted'}">
-      <p class="pf-list__kicker">${ai ? 'Built with AI' : 'Handcrafted'} · ${rows.length} ${rows.length === 1 ? 'company' : 'companies'}</p>
+      <div class="pf-shelf" role="tablist" aria-label="Kind of work">${[[false, 'Handcrafted'], [true, 'Built with AI']].map(([a, l]) =>
+        `<button type="button" role="tab" data-shelf="${a}" aria-selected="${a === ai}">${l}<sup>${C.filter(c => c.ai === a).length}</sup></button>`).join('')}</div>
       <ol>${rows.map(({ c, ci }, n) => {
         const first = P[c.items[0]];
         const logo = c.items.map(i => P[i].logo).find(Boolean);
@@ -700,6 +688,7 @@
       story.classList.remove('is-leaving');
       if (!reduceMotion) { story.classList.remove('is-entering'); void story.offsetWidth; story.classList.add('is-entering'); }
       story.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => show(+b.dataset.open)));
+      story.querySelectorAll('[data-shelf]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.shelf === 'true'; if (a !== shelf) showList(a); }));
       showGroup();
       scroller.scrollTop = 0; onScroll();
       const h = '#portfolio' + (shelf ? '/built-with-ai' : '');
@@ -1111,6 +1100,124 @@
   }
   protoLayer.addEventListener('click', e => { if (e.target.closest('[data-pf-dismiss]')) closeProto(); });
 
+  // ------------------------------------------------------------ search: type a tool, a company or a term
+  const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  const findBtn = document.createElement('button');
+  findBtn.type = 'button'; findBtn.className = 'pf__find'; findBtn.setAttribute('aria-label', 'Search the portfolio');
+  findBtn.innerHTML = `${LENS}<span class="only-fine">Search</span>`;
+  $('[data-pf-close]').before(findBtn);
+  const find = document.createElement('div');
+  find.className = 'pf-layer pf-find'; find.hidden = true;
+  find.innerHTML = `<div class="pf-find__glow" aria-hidden="true"></div><div class="pf-layer__scrim" data-find-close></div>
+    <div class="pf-find__panel" role="dialog" aria-modal="true" aria-label="Search the portfolio">
+      <label class="pf-find__field">${LENS}<input type="search" autocomplete="off" spellcheck="false" placeholder="A tool, a company, a term…" aria-describedby="pf-find-status"><kbd data-find-close>Esc</kbd></label>
+      <div class="pf-find__chips" aria-label="Suggestions"></div>
+      <p class="pf-find__status" id="pf-find-status" aria-live="polite"></p>
+      <ol class="pf-find__results"></ol>
+    </div>`;
+  shell.append(find);
+  const fIn = $('input', find), fList = $('.pf-find__results', find), fStatus = $('.pf-find__status', find), fChips = $('.pf-find__chips', find);
+  const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '');
+  // what each project can be found by, strongest first
+  let index = null;
+  function buildIndex() {
+    index = P.map((p, i) => {
+      const text = [p.summary, p.headline, p.challenge, p.platform, p.insight && p.insight.text, p.insight && p.insight.note,
+        ...(p.goals || []).flatMap(g => [g.title, g.text]), ...(p.outcomes || []), ...(p.facts || []).map(f => f[1]),
+        ...(p.story || []).flatMap(b => [b.kicker, b.title, b.quote, ...(b.text || []), ...(b.list || []), ...(b.images || []).map(m => m.caption)]),
+        ...(p.flow || []).flatMap(f => [f.title, f.text]), ...(p.details || []).flatMap(d => [d.title, ...d.notes.map(n => n.label)])].filter(Boolean);
+      return { i, fields: [
+        ['tool', 100, p.tools || []], ['company', 90, [p.company, p.client]], ['project', 80, [p.name]],
+        ['tag', 70, p.tags || []], ['role', 50, [p.position, p.role]], ['text', 20, text]] };
+    });
+  }
+  function search(q) {
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    if (!words.length || norm(q).trim().length < 2) return [];
+    const hits = [];
+    index.forEach(({ i, fields }) => {
+      let best = null;
+      for (const [kind, w, vals] of fields) {
+        for (const v of vals) {
+          if (!v) continue;
+          const n = norm(v);
+          if (words.every(x => n.includes(x))) {
+            const exact = n === words.join(' ') ? 10 : 0;
+            if (!best || w + exact > best.score) best = { kind, score: w + exact, v };
+          }
+        }
+        if (best && best.kind !== 'text') break;
+      }
+      if (!best) { // words spread over the whole project
+        const all = fields.flatMap(f => f[2]).filter(Boolean).map(norm).join(' ');
+        if (words.every(x => all.includes(x))) best = { kind: 'text', score: 10, v: '' };
+      }
+      if (best) hits.push({ i, ...best });
+    });
+    // a tool is a fact, not a mention: "Figma" lists only the projects made with it
+    if (hits.some(h => h.kind === 'tool' && norm(h.v) === words.join(' '))) return hits.filter(h => h.kind === 'tool').sort((a, b) => a.i - b.i);
+    return hits.sort((a, b) => b.score - a.score || a.i - b.i);
+  }
+  const snippet = (v, q) => {
+    const n = norm(v), w = norm(q).split(/\s+/).filter(Boolean)[0], k = n.indexOf(w);
+    if (k < 0) return esc(v.slice(0, 120));
+    const a = Math.max(0, k - 50), b = Math.min(v.length, k + w.length + 70);
+    return (a ? '…' : '') + esc(v.slice(a, k)) + `<mark>${esc(v.slice(k, k + w.length))}</mark>` + esc(v.slice(k + w.length, b)) + (b < v.length ? '…' : '');
+  };
+  const why = (h, q) => h.kind === 'tool' ? `Made with ${esc(h.v)}` : h.kind === 'company' ? 'Company' : h.kind === 'project' ? 'Project'
+    : h.kind === 'tag' ? esc(h.v) : h.kind === 'role' ? esc(h.v) : h.v ? snippet(h.v, q) : 'Mentioned across the project';
+  function runFind() {
+    const q = fIn.value, hits = search(q);
+    find.classList.toggle('has-query', !!q.trim());
+    find.classList.remove('is-pulse'); void find.offsetWidth; find.classList.add('is-pulse');
+    if (!q.trim()) { fStatus.textContent = ''; fList.innerHTML = ''; return; }
+    const top = hits[0];
+    fStatus.textContent = !hits.length ? `Nothing in the portfolio matches “${q.trim()}” yet.`
+      : top.kind === 'tool' && hits.every(h => h.kind === 'tool') ? `${hits.length} ${hits.length === 1 ? 'project was' : 'projects were'} made with ${top.v}.`
+      : `${hits.length} ${hits.length === 1 ? 'project' : 'projects'} for “${q.trim()}”.`;
+    fList.innerHTML = hits.map((h, n) => {
+      const p = P[h.i], c = C[companyOf(h.i)], logo = c.items.map(i => P[i].logo).find(Boolean);
+      return `<li style="--d:${n * 40}ms"><button type="button" data-hit="${h.i}">
+        ${logo ? `<img src="${esc(logo)}" alt="" width="36" height="36">` : '<span class="pf-find__dot"></span>'}
+        <span><b>${esc(p.name)}</b><small>${esc(c.name)}${P[c.items[0]].position || p.role ? ` · ${esc(P[c.items[0]].position || p.role)}` : ''}</small></span>
+        <em class="${h.kind === 'text' ? 'is-text' : ''}">${why(h, q)}</em>
+      </button></li>`;
+    }).join('');
+  }
+  function openFind() {
+    if (!P.length) return;
+    if (!index) buildIndex();
+    if (!fChips.innerHTML) {
+      const tools = [...new Set(P.flatMap(p => p.tools || []))];
+      const sug = [...tools, 'Design System', 'FinTech', 'Mobile', 'AI', 'Feedzai'].filter((v, k, a) => a.indexOf(v) === k).slice(0, 7);
+      fChips.innerHTML = sug.map(v => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('');
+    }
+    find.hidden = false;
+    if (!reduceMotion) $('.pf-find__panel', find).animate([{ opacity: 0, transform: 'translateY(-12px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    fIn.value = ''; runFind();
+    setTimeout(() => fIn.focus(), 30);
+  }
+  function closeFind() { find.hidden = true; findBtn.focus({ preventScroll: true }); }
+  findBtn.addEventListener('click', openFind);
+  fIn.addEventListener('input', runFind);
+  fIn.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const b = $('[data-hit]', fList); if (b) b.click(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); const b = $('[data-hit]', fList); if (b) b.focus(); }
+  });
+  find.addEventListener('keydown', e => {
+    if (!e.target.closest('[data-hit]') || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    e.preventDefault();
+    const li = e.target.closest('li'), to = e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling;
+    if (to) $('button', to).focus(); else if (e.key === 'ArrowUp') fIn.focus();
+  });
+  find.addEventListener('click', e => {
+    if (e.target.closest('[data-find-close]')) { closeFind(); return; }
+    const chip = e.target.closest('[data-q]');
+    if (chip) { fIn.value = chip.dataset.q; runFind(); fIn.focus(); return; }
+    const hit = e.target.closest('[data-hit]');
+    if (hit) { const i = +hit.dataset.hit; find.hidden = true; show(companyOf(i), P[i].id); }
+  });
+
   // ------------------------------------------------------------ image viewer (the album)
   const zoom = document.createElement('div');
   zoom.className = 'pf-layer pf-zoom';
@@ -1191,6 +1298,7 @@
     lockLayer.hidden = true;
     root.classList.remove('is-gated');
     protoLayer.hidden = true;
+    find.hidden = true;
     zoom.hidden = true;
     stage.innerHTML = '';
     if (location.hash.startsWith('#portfolio')) history.replaceState(null, '', location.pathname + location.search);
@@ -1214,10 +1322,11 @@
 
   document.addEventListener('keydown', e => {
     if (root.hidden) return;
-    const top = !zoom.hidden ? zoom : !lockLayer.hidden ? lockLayer : !protoLayer.hidden ? protoLayer : shell;
+    const top = !zoom.hidden ? zoom : !lockLayer.hidden ? lockLayer : !protoLayer.hidden ? protoLayer : !find.hidden ? find : shell;
+    if (top === shell && P.length && ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !/INPUT|TEXTAREA/.test(e.target.tagName)))) { e.preventDefault(); openFind(); return; }
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
-      if (top === zoom) closeZoom(); else if (top === protoLayer) closeProto(); else close();
+      if (top === find) closeFind(); else if (top === zoom) closeZoom(); else if (top === protoLayer) closeProto(); else close();
       return;
     }
     if (top === zoom && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {

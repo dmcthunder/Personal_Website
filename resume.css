@@ -9,7 +9,7 @@
 .rs-hero .pf-hero__count img { border-radius: 50%; }
 .rs-hero .pf-headline { max-width: 30ch; color: rgba(255, 255, 255, 0.9); }
 .rs-hero .pf-hero__summary { max-width: 64ch; }
-.rs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 56px 0 0; }
+.rs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 56px 0 0; }
 .rs-stats div { padding: 28px; border: 1px solid #222; border-radius: 16px; background: #141414; }
 .rs-stats dt { font-size: clamp(44px, 5vw, 64px); font-weight: 600; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .rs-stats dd { margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.6); }
@@ -22,21 +22,19 @@
 
 /* every role on one time axis, stuck to the top while the roles scroll by */
 .rs-strip { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 20px 12px 18px; background: linear-gradient(var(--bg) 78%, transparent); }
-.rs-strip__track { position: relative; height: calc(52px + var(--rows) * 14px); margin: 0 14px 0 104px; }
-.rs-strip__track::before, .rs-strip__track::after { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; border-radius: 2px; background: #222; }
-.rs-strip__track::after { top: 36px; }
-.rs-strip__lane { position: absolute; left: -104px; top: 5px; font-size: 11px; color: rgba(255, 255, 255, 0.45); white-space: nowrap; }
-.rs-strip__lane.is-side { top: 29px; }
-.rs-strip__job.is-side { top: 24px; }
-.rs-strip__job.is-side.is-on:not(.is-tip):not(:hover) b { opacity: 0; }
+.rs-strip__track { position: relative; height: calc(var(--rows) * 18px + 26px); margin: 0 14px 0 120px; }
+.rs-strip__row { position: absolute; left: 0; right: 0; top: calc(var(--k) * 18px); height: 18px; }
+.rs-strip__row::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 2px; border-radius: 2px; background: #1f1f1f; }
+.rs-strip__lane { position: absolute; left: -120px; width: 110px; top: 2px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: rgba(255, 255, 255, 0.45); white-space: nowrap; }
+.rs-strip__row:first-child .rs-strip__lane { color: #fff; }
 .rs-strip__job.is-side i { background: none; border: 1.5px solid rgba(255, 255, 255, 0.3); }
 .rs-strip__job.is-side.is-on i { background: var(--c); border-color: var(--c); }
-.rs-strip__year { position: absolute; top: calc(36px + var(--rows) * 14px); transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, 0.3); font-variant-numeric: tabular-nums; pointer-events: none; }
-.rs-strip__job { position: absolute; top: 0; height: 26px; display: block; color: #fff; text-decoration: none; }
-.rs-strip__job i { position: absolute; left: 1px; right: 1px; top: 10px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.22); transition: background-color 0.4s var(--ease), height 0.4s var(--ease), top 0.4s var(--ease); }
+.rs-strip__year { position: absolute; top: calc(var(--rows) * 18px + 6px); transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, 0.3); font-variant-numeric: tabular-nums; pointer-events: none; }
+.rs-strip__job { position: absolute; top: 0; height: 18px; display: block; color: #fff; text-decoration: none; }
+.rs-strip__job i { position: absolute; left: 1px; right: 1px; top: 6px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.22); transition: background-color 0.4s var(--ease), height 0.4s var(--ease), top 0.4s var(--ease); }
 .rs-strip__job b { position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translate(-50%, 6px); padding: 4px 8px; border-radius: 6px; background: #fff; color: #111; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.35s var(--ease); }
 .rs-strip__job:hover i, .rs-strip__job:focus-visible i { background: rgba(255, 255, 255, 0.55); }
-.rs-strip__job.is-on i { top: 8px; height: 10px; background: var(--c); }
+.rs-strip__job.is-on i { top: 4px; height: 10px; background: var(--c); }
 .rs-strip__job:hover b, .rs-strip__job:focus-visible b, .rs-strip__job.is-on b { opacity: 1; transform: translate(-50%, 0); }
 .rs-strip__job:focus-visible { outline: none; }
 .rs-strip__job:focus-visible i { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 3px; }
@@ -45,7 +43,7 @@
 /* one chapter per role: the dates stick beside the story */
 .rs-job { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; padding: 64px 0; border-top: 1px solid #1c1c1c; }
 .rs-job.is-short { padding: 40px 0; }
-.rs-job__when { position: sticky; top: 112px; align-self: start; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: rgba(255, 255, 255, 0.45); font-variant-numeric: tabular-nums; }
+.rs-job__when { position: sticky; top: 260px; align-self: start; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: rgba(255, 255, 255, 0.45); font-variant-numeric: tabular-nums; }
 .rs-job__when small { margin-bottom: 8px; font-size: 12px; color: rgba(255, 255, 255, 0.35); }
 .rs-job__when b { font-weight: 500; color: #fff; }
 .rs-job__co { display: flex; align-items: center; gap: 16px; margin: 0; font-size: clamp(36px, 5vw, 64px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; transition: color 0.5s var(--ease); }
@@ -110,7 +108,13 @@
   .rs-job__when small { margin: 0; }
   .rs-sec .pf-ch__label { position: static; }
   .rs-learn { grid-template-columns: minmax(0, 1fr); }
-  .rs-strip__track { margin-left: 14px; }
+  .rs-strip__track { margin-left: 14px; height: calc(var(--rows) * 12px + 26px); }
+  .rs-strip__row { top: calc(var(--k) * 12px); height: 12px; }
+  .rs-strip__row::before { top: 5px; }
+  .rs-strip__job { height: 12px; }
+  .rs-strip__job i { top: 3px; height: 5px; }
+  .rs-strip__job.is-on i { top: 1px; height: 9px; }
+  .rs-strip__year { top: calc(var(--rows) * 12px + 6px); }
   .rs-strip__lane { display: none; }
 }
 

@@ -55,13 +55,13 @@
     ],
     // side projects share the career strip, on a lane of their own (dates and copy from his LinkedIn)
     sides: [
-      { id: 'papertray', co: 'Papertray', role: 'Creator', from: '2026', to: null, place: 'Lisbon, PT · Remote', logo: 'assets/logos/papertray.png', accent: '#4E9EF2', industry: 'Productivity', work: 'papertray',
-        story: 'Papertray is a calm to-do app for you and the people you share your life or work with. Your own lists stay yours; any project or area can be shared, handed off and tracked as a ring.' },
-      { id: 'mcds', co: 'MCDS', role: 'Founder & Designer', from: '05/2025', to: null, place: 'Lisbon, PT · Remote', accent: '#ffffff' },
       { id: 'jammin', co: 'Jammin’', role: 'Founder & CEO', from: '10/2024', to: null, place: 'Lisbon, PT · Remote', logo: 'assets/logos/jammin.png', accent: '#FF76A2', industry: 'Music', work: 'jammin',
         story: 'Built and shipped a collaborative music platform from 0→1, letting musicians connect and play together in real time, wherever they are.',
         notes: ['#6 Product of the Day on Product Hunt.', 'Considered one of the most promising startups in Portugal, which earned an invitation to Web Summit 2025.', 'Partnerships with LX Music Network, Music Tech Hub Barcelona and Unicorn Factory.'],
         tags: ['Product Strategy', 'UX', 'UI', 'Research', 'Branding', 'Go-to-market', 'Fundraising', 'Growth', 'Analytics', 'Product Management', 'Front-end collaboration'] },
+      { id: 'papertray', co: 'Papertray', role: 'Creator', from: '2026', to: null, place: 'Lisbon, PT · Remote', logo: 'assets/logos/papertray.png', accent: '#4E9EF2', industry: 'Productivity', work: 'papertray',
+        story: 'Papertray is a calm to-do app for you and the people you share your life or work with. Your own lists stay yours; any project or area can be shared, handed off and tracked as a ring.' },
+      { id: 'mcds', co: 'MCDS', role: 'Founder & Designer', from: '05/2025', to: null, place: 'Lisbon, PT · Remote', accent: '#ffffff' },
       { id: 'newsub', co: 'NewSub', role: 'Founder & CEO', from: '08/2023', to: '07/2024', place: 'Lisbon, PT · Remote', accent: '#ffffff' },
       { id: 'ux-collective', co: 'UX Collective', role: 'Writing about Design', from: '01/2021', to: '12/2025', place: 'Remote', accent: '#ffffff',
         story: 'Occasional articles for Bootcamp, a UX Collective publication of resources and opinion pieces about UX, UI and products.' },
@@ -112,6 +112,15 @@
   const workBtn = (id, co) => `<button class="rs-work" type="button" data-rs-work="${esc(id)}"><span>See the work at ${esc(co)}</span>${ICON.arrow}</button>`;
 
   // ------------------------------------------------------------ building blocks
+  // the figures up top follow the data: side projects count as experiences too
+  function stats() {
+    const founded = CV.sides.filter(j => /founder/i.test(j.role)).length;
+    const [years, ...rest] = CV.stats;
+    return [years,
+      [String(CV.jobs.length + CV.sides.length), '', `experiences: ${CV.jobs.length} companies and ${CV.sides.length} startups and side projects`],
+      [String(founded), '', `startups and ventures founded`]].concat(rest);
+  }
+
   function hero() {
     const first = CV.jobs[CV.jobs.length - 1];
     return `<header class="rs-hero">
@@ -119,7 +128,7 @@
         <h2 class="pf-hero__name" id="rs-title">${letters(CV.name)}</h2>
         <p class="pf-headline" data-reveal>${esc(CV.title)}</p>
         <p class="pf-hero__summary" data-reveal>${esc(CV.summary)}</p>
-        <dl class="rs-stats">${CV.stats.map(([n, plus, t], k) => `<div data-reveal style="transition-delay:${k * 90}ms"><dt><span data-count="${n}">0</span>${plus}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>
+        <dl class="rs-stats">${stats().map(([n, plus, t], k) => `<div data-reveal style="transition-delay:${k * 90}ms"><dt><span data-count="${n}">0</span>${plus}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>
       </header>`;
   }
 
@@ -129,31 +138,16 @@
     const a = Math.min(...all.map(j => ym(j.from))), b = ym(null) + 1, total = b - a;
     const years = [];
     for (let y = Math.ceil(a / 12); y * 12 < b; y++) years.push(y);
-    const bar = j => {
+    // one row for the jobs, then one row per side project
+    const rows = [{ name: 'Work', items: CV.jobs.slice().reverse() }].concat(CV.sides.map(j => ({ name: j.co, items: [j], side: true })));
+    const bar = (j, side) => {
       const l = (ym(j.from) - a) / total * 100, w = (ym(j.to) - ym(j.from) + 1) / total * 100;
-      return `<a class="rs-strip__job" href="#resume/${esc(j.id)}" data-rs-jump="${esc(j.id)}" data-rs-ids="${esc(j.id)}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(j.accent)}" aria-label="${esc(j.co)}, ${esc(label(j.from))} to ${esc(label(j.to))}"><i></i><b>${esc(j.co)}</b></a>`;
-    };
-    // side projects share one row that splits wherever one starts or ends, like a change of job:
-    // "Jammin'", then "Jammin' & Papertray"
-    const pts = [...new Set(CV.sides.flatMap(j => [ym(j.from), ym(j.to) + 1]))].sort((x, y) => x - y);
-    const segs = [];
-    for (let k = 0; k < pts.length - 1; k++) {
-      const on = CV.sides.filter(j => ym(j.from) <= pts[k] && ym(j.to) + 1 >= pts[k + 1]);
-      if (on.length) segs.push({ from: pts[k], to: pts[k + 1], on });
-    }
-    const and = l => l.length < 2 ? l[0] : `${l.slice(0, -1).join(', ')} & ${l[l.length - 1]}`;
-    const sideBar = g => {
-      const names = g.on.slice().sort((x, y) => ym(x.from) - ym(y.from)).map(j => j.co);
-      const newest = g.on.slice().sort((x, y) => ym(y.from) - ym(x.from))[0];
-      const l = (g.from - a) / total * 100, w = (g.to - g.from) / total * 100;
-      return `<a class="rs-strip__job is-side" href="#resume/${esc(newest.id)}" data-rs-jump="${esc(newest.id)}" data-rs-ids="${esc(g.on.map(j => j.id).join(' '))}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%" aria-label="${esc(and(names))}"><i></i><b>${esc(and(names))}</b></a>`;
+      return `<a class="rs-strip__job ${side ? 'is-side' : ''}" href="#resume/${esc(j.id)}" data-rs-jump="${esc(j.id)}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(j.accent)}" aria-label="${esc(j.co)}, ${esc(label(j.from))} to ${esc(label(j.to))}"><i></i><b>${esc(j.co)}</b></a>`;
     };
     return `<nav class="rs-strip" aria-label="Career, oldest to newest">
-        <div class="rs-strip__track" style="--rows:1">
-          <span class="rs-strip__lane">Work</span><span class="rs-strip__lane is-side">On the side</span>
+        <div class="rs-strip__track" style="--rows:${rows.length}">
           ${years.map(y => `<span class="rs-strip__year" style="left:${((y * 12 - a) / total * 100).toFixed(2)}%">${y % 2 ? '' : y}</span>`).join('')}
-          ${CV.jobs.slice().reverse().map(bar).join('')}
-          ${segs.map(sideBar).join('')}
+          ${rows.map((r, k) => `<div class="rs-strip__row ${r.side ? 'is-side' : ''}" style="--k:${k}"><span class="rs-strip__lane">${esc(r.name)}</span>${r.items.map(j => bar(j, r.side)).join('')}</div>`).join('')}
         </div>
       </nav>`;
   }
@@ -216,7 +210,7 @@
   function render() {
     return `${hero()}
       <div class="rs-career">
-        <h3 class="rs-kicker" data-reveal>Experience <sup>${CV.jobs.length}</sup></h3>
+        <h3 class="rs-kicker" data-reveal>Experience <sup>${CV.jobs.length + CV.sides.length}</sup></h3>
         ${strip()}
         ${CV.jobs.map((j, k) => chapter(j, CV.jobs.length - k)).join('')}
         <h3 class="rs-kicker rs-kicker--side" id="rs-side" data-reveal>On the side <sup>${CV.sides.length}</sup></h3>
@@ -246,15 +240,7 @@
     active = id;
     const j = CV.jobs.concat(CV.sides).find(x => x.id === id);
     root.style.setProperty('--loader', j ? j.accent : '#ffffff');
-    story.querySelectorAll('.rs-strip__job').forEach(a => {
-      const on = !!id && a.dataset.rsIds.split(' ').includes(id);
-      a.classList.toggle('is-on', on);
-      // a side project can span several segments: its name shows once, on the latest
-      a.classList.remove('is-tip');
-      if (on && a.classList.contains('is-side')) a.style.setProperty('--c', j.accent);
-    });
-    const lit = [...story.querySelectorAll('.rs-strip__job.is-side.is-on')];
-    if (lit.length) lit[lit.length - 1].classList.add('is-tip');
+    story.querySelectorAll('.rs-strip__job').forEach(a => a.classList.toggle('is-on', a.dataset.rsJump === id));
     story.querySelectorAll('.rs-job').forEach(s => s.classList.toggle('is-on', s.dataset.rsJob === id));
     if (id) {
       const h = '#resume/' + id;

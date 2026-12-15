@@ -1,0 +1,109 @@
+/* Resume: the CV as a story, in the portfolio's shell (resume.js).
+   Reuses .pf__shell, .pf__bar, .pf__progress, .pf-hero__*, .pf-ch from portfolio.css. */
+
+.rs .pf__story { padding-bottom: 64px; }
+.rs .pf__progress span { transition: background-color 0.6s var(--ease); }
+
+/* ------------------------------------------------------------------ hero */
+.rs-hero { padding: 88px 0 72px; }
+.rs-hero .pf-hero__count img { border-radius: 50%; }
+.rs-hero .pf-headline { max-width: 30ch; color: rgba(255, 255, 255, 0.9); }
+.rs-hero .pf-hero__summary { max-width: 64ch; }
+.rs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 56px 0 0; }
+.rs-stats div { padding: 28px; border: 1px solid #222; border-radius: 16px; background: #141414; }
+.rs-stats dt { font-size: clamp(44px, 5vw, 64px); font-weight: 600; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.rs-stats dd { margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.6); }
+
+/* ------------------------------------------------------------------ career */
+.rs-career { border-top: 1px solid #1c1c1c; padding-top: 72px; }
+.rs-kicker { margin: 0 0 8px; font-size: clamp(22px, 2.6vw, 36px); font-weight: 600; letter-spacing: -0.02em; }
+.rs-kicker sup { margin-left: 4px; font-size: 0.42em; font-weight: 400; vertical-align: 0.9em; color: rgba(255, 255, 255, 0.45); }
+
+/* every role on one time axis, stuck to the top while the roles scroll by */
+.rs-strip { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 20px 12px 18px; background: linear-gradient(var(--bg) 78%, transparent); }
+.rs-strip__track { position: relative; height: 40px; margin: 0 14px; }
+.rs-strip__track::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; border-radius: 2px; background: #222; }
+.rs-strip__year { position: absolute; top: 26px; transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, 0.3); font-variant-numeric: tabular-nums; pointer-events: none; }
+.rs-strip__job { position: absolute; top: 0; height: 26px; display: block; color: #fff; text-decoration: none; }
+.rs-strip__job i { position: absolute; left: 1px; right: 1px; top: 10px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.22); transition: background-color 0.4s var(--ease), height 0.4s var(--ease), top 0.4s var(--ease); }
+.rs-strip__job b { position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translate(-50%, 6px); padding: 4px 8px; border-radius: 6px; background: #fff; color: #111; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.35s var(--ease); }
+.rs-strip__job:hover i, .rs-strip__job:focus-visible i { background: rgba(255, 255, 255, 0.55); }
+.rs-strip__job.is-on i { top: 8px; height: 10px; background: var(--c); }
+.rs-strip__job:hover b, .rs-strip__job:focus-visible b, .rs-strip__job.is-on b { opacity: 1; transform: translate(-50%, 0); }
+.rs-strip__job:focus-visible { outline: none; }
+.rs-strip__job:focus-visible i { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 3px; }
+.rs-strip { padding-top: 40px; }
+
+/* one chapter per role: the dates stick beside the story */
+.rs-job { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; padding: 64px 0; border-top: 1px solid #1c1c1c; }
+.rs-job.is-short { padding: 40px 0; }
+.rs-job__when { position: sticky; top: 112px; align-self: start; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: rgba(255, 255, 255, 0.45); font-variant-numeric: tabular-nums; }
+.rs-job__when small { margin-bottom: 8px; font-size: 12px; color: rgba(255, 255, 255, 0.35); }
+.rs-job__when b { font-weight: 500; color: #fff; }
+.rs-job__co { display: flex; align-items: center; gap: 16px; margin: 0; font-size: clamp(36px, 5vw, 64px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; transition: color 0.5s var(--ease); }
+.rs-job__co img, .rs-job__mono { flex: none; width: 0.75em; height: 0.75em; border-radius: 22%; object-fit: cover; }
+.rs-job__mono { display: grid; place-items: center; background: #222; font-size: 0.4em; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, 0.7); }
+.rs-job__co em { align-self: center; margin-left: 4px; padding: 6px 12px; border-radius: 100px; background: var(--c); color: #111; font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: 0; }
+.rs-job.is-short .rs-job__co { font-size: clamp(28px, 3.4vw, 44px); }
+.rs-job__role { margin: 14px 0 0; font-size: 18px; font-weight: 500; }
+.rs-job__role span { font-weight: 400; color: rgba(255, 255, 255, 0.45); }
+.rs-job__story { margin: 24px 0 0; max-width: 60ch; font-size: 17px; line-height: 1.65; color: rgba(255, 255, 255, 0.75); }
+.rs-job__notes { margin: 20px 0 0; padding: 0; max-width: 60ch; list-style: none; display: grid; gap: 10px; }
+.rs-job__notes li { position: relative; padding-left: 20px; font-size: 15px; line-height: 1.6; color: rgba(255, 255, 255, 0.6); }
+.rs-job__notes li::before { content: ""; position: absolute; left: 0; top: 0.7em; width: 8px; height: 1px; background: rgba(255, 255, 255, 0.4); }
+.rs-job.is-on .rs-job__co { color: var(--c); }
+.rs-job.is-on .rs-job__co em { color: #111; }
+
+/* the dark grey for neutral accents would vanish: keep those names white */
+.rs-job[style*="#ffffff"].is-on .rs-job__co { color: #fff; }
+
+.rs-proof { display: inline-flex; align-items: center; gap: 8px; margin: 24px 0 0; padding: 8px 14px 8px 10px; border-radius: 100px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); font-size: 14px; font-weight: 500; }
+.rs-proof svg { flex: none; color: var(--c); }
+.rs-tags { margin-top: 24px; }
+.rs-tags li { border: 1px solid #262626; background: none; color: rgba(255, 255, 255, 0.75); }
+
+.rs-work { display: flex; width: max-content; max-width: 100%; align-items: center; gap: 12px; margin-top: 28px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.rs-work span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.4s var(--ease); padding-bottom: 2px; }
+.rs-work svg { width: 22px; height: 22px; transition: transform 0.4s var(--ease); }
+.rs-work:hover span, .rs-work:focus-visible span { background-size: 100% 1px; }
+.rs-work:hover svg { transform: translateX(6px); }
+.rs-work:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 4px; border-radius: 6px; }
+
+/* ------------------------------------------------------------------ after the roles */
+.rs-sec { grid-template-columns: 200px minmax(0, 1fr); }
+.rs-sec .pf-ch__label { position: sticky; top: 24px; align-self: start; font-size: 13px; color: #fff; }
+.rs-skills li { padding: 10px 16px; font-size: 15px; transition: background-color 0.3s, color 0.3s, border-color 0.3s; }
+.rs-skills li.is-top { background: #fff; border-color: #fff; color: #111; font-weight: 500; }
+.rs-skills li:not(.is-top):hover { border-color: #444; color: #fff; }
+.is-in .rs-skills li, .rs-skills.is-in li { animation: pf-enter 0.6s var(--ease) both; animation-delay: var(--d); }
+
+.rs-learn { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; }
+.rs-learn h4 { margin: 0; font-size: 18px; font-weight: 600; }
+.rs-learn p { margin: 6px 0 0; font-size: 15px; color: rgba(255, 255, 255, 0.75); }
+.rs-learn .rs-muted { font-size: 13px; color: rgba(255, 255, 255, 0.45); font-variant-numeric: tabular-nums; }
+.rs-courses { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: c; border-top: 1px solid #222; }
+.rs-courses li { counter-increment: c; display: grid; grid-template-columns: 32px 1fr; padding: 14px 0; border-bottom: 1px solid #222; font-size: 15px; line-height: 1.45; }
+.rs-courses li::before { content: counter(c, decimal-leading-zero); font-size: 12px; line-height: 1.9; color: rgba(255, 255, 255, 0.35); font-variant-numeric: tabular-nums; }
+.rs-card { padding: 24px; border: 1px solid #222; border-radius: 16px; background: #141414; }
+.rs-card + .rs-card { margin-top: 12px; }
+.rs-level { display: inline-block; margin: 0 0 12px !important; padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); font-size: 12px !important; color: rgba(255, 255, 255, 0.7) !important; }
+
+.rs-outro { padding: 96px 0 0; border-top: 1px solid #1c1c1c; }
+.rs-outro__line { margin: 0; font-size: clamp(40px, 6.4vw, 88px); font-weight: 600; line-height: 1; letter-spacing: -0.03em; text-wrap: balance; }
+.rs-outro__ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+
+@media (max-width: 860px) {
+  .rs-hero { padding: 48px 0 56px; }
+  .rs-stats { grid-template-columns: 1fr; }
+  .rs-stats div { padding: 20px; display: flex; align-items: baseline; gap: 16px; }
+  .rs-stats dd { margin: 0; }
+  .rs-job, .rs-sec { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 48px 0; }
+  .rs-job__when { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+  .rs-job__when small { margin: 0; }
+  .rs-sec .pf-ch__label { position: static; }
+  .rs-learn { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-skills li, .is-in .rs-skills li { animation: none; }
+}

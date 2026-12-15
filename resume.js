@@ -63,7 +63,8 @@
         story: 'Papertray is a calm to-do app for you and the people you share your life or work with. Your own lists stay yours; any project or area can be shared, handed off and tracked as a ring.' },
       { id: 'mcds', co: 'MCDS', role: 'Founder & Designer', from: '05/2025', to: null, place: 'Lisbon, PT · Remote', accent: '#ffffff' },
       { id: 'newsub', co: 'NewSub', role: 'Founder & CEO', from: '08/2023', to: '07/2024', place: 'Lisbon, PT · Remote', accent: '#ffffff' },
-      { id: 'ux-collective', co: 'UX Collective', role: 'Writing about Design', from: '01/2021', to: '12/2025', place: 'Remote', accent: '#ffffff',
+      { id: 'ux-collective', co: 'UX Collective', role: 'Writing about Design', own: false, // a publication he writes for, not one he founded
+        from: '01/2021', to: '12/2025', place: 'Remote', accent: '#ffffff',
         story: 'Occasional articles for Bootcamp, a UX Collective publication of resources and opinion pieces about UX, UI and products.' },
       { id: 'the-anti-dogma', co: 'The Anti Dogma', role: 'Founder & CEO', from: '01/2021', to: '06/2021', place: 'Lisbon, PT · Remote', accent: '#ffffff',
         story: 'Six months in an acceleration program to create a startup. The project failed, but it was a significant lesson in what to improve as a business owner, and in what the goals are.' }
@@ -115,9 +116,10 @@
   // the figures up top follow the data: side projects count as experiences too
   function stats() {
     const founded = CV.sides.filter(j => /founder/i.test(j.role)).length;
+    const mine = CV.sides.filter(j => j.own !== false).length;
     const [years, ...rest] = CV.stats;
     return [years,
-      [String(CV.jobs.length + CV.sides.length), '', `experiences: ${CV.jobs.length} companies and ${CV.sides.length} startups and side projects`],
+      [String(CV.jobs.length + CV.sides.length), '', `experiences: ${CV.jobs.length} companies, ${mine} ventures of his own and writing for UX Collective`],
       [String(founded), '', `startups and ventures founded`]].concat(rest);
   }
 

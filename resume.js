@@ -61,12 +61,12 @@
         tags: ['Product Strategy', 'UX', 'UI', 'Research', 'Branding', 'Go-to-market', 'Fundraising', 'Growth', 'Analytics', 'Product Management', 'Front-end collaboration'] },
       { id: 'papertray', co: 'Papertray', role: 'Creator', from: '2026', to: null, place: 'Lisbon, PT · Remote', logo: 'assets/logos/papertray.png', accent: '#4E9EF2', industry: 'Productivity', work: 'papertray',
         story: 'Papertray is a calm to-do app for you and the people you share your life or work with. Your own lists stay yours; any project or area can be shared, handed off and tracked as a ring.' },
-      { id: 'mcds', co: 'MCDS', role: 'Founder & Designer', from: '05/2025', to: null, place: 'Lisbon, PT · Remote', accent: '#ffffff' },
-      { id: 'newsub', co: 'NewSub', role: 'Founder & CEO', from: '08/2023', to: '07/2024', place: 'Lisbon, PT · Remote', accent: '#ffffff' },
+      { id: 'mcds', co: 'MCDS', role: 'Founder & Designer', from: '05/2025', to: null, place: 'Lisbon, PT · Remote', logo: 'assets/logos/mcds.png', accent: '#F2C94C' },
+      { id: 'newsub', co: 'NewSub', role: 'Founder & CEO', from: '08/2023', to: '07/2024', place: 'Lisbon, PT · Remote', logo: 'assets/logos/newsub.png', accent: '#ffffff' },
       { id: 'ux-collective', co: 'UX Collective', role: 'Writing about Design', own: false, // a publication he writes for, not one he founded
-        from: '01/2021', to: '12/2025', place: 'Remote', accent: '#ffffff',
+        from: '01/2021', to: '12/2025', place: 'Remote', logo: 'assets/logos/ux-collective.png', accent: '#01CCFF',
         story: 'Occasional articles for Bootcamp, a UX Collective publication of resources and opinion pieces about UX, UI and products.' },
-      { id: 'the-anti-dogma', co: 'The Anti Dogma', role: 'Founder & CEO', from: '01/2021', to: '06/2021', place: 'Lisbon, PT · Remote', accent: '#ffffff',
+      { id: 'the-anti-dogma', co: 'The Anti Dogma', role: 'Founder & CEO', from: '01/2021', to: '06/2021', place: 'Lisbon, PT · Remote', logo: 'assets/logos/the-anti-dogma.png', accent: '#ffffff',
         story: 'Six months in an acceleration program to create a startup. The project failed, but it was a significant lesson in what to improve as a business owner, and in what the goals are.' }
     ],
     courses: { school: 'Interaction Design Foundation', meta: '6 courses · 2021 – 2023',

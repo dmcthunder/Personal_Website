@@ -17,13 +17,20 @@
 /* ------------------------------------------------------------------ career */
 .rs-career { border-top: 1px solid #1c1c1c; padding-top: 72px; }
 .rs-kicker { margin: 0 0 8px; font-size: clamp(22px, 2.6vw, 36px); font-weight: 600; letter-spacing: -0.02em; }
+.rs-kicker--side { margin: 0; padding: 72px 0 8px; border-top: 1px solid #1c1c1c; }
 .rs-kicker sup { margin-left: 4px; font-size: 0.42em; font-weight: 400; vertical-align: 0.9em; color: rgba(255, 255, 255, 0.45); }
 
 /* every role on one time axis, stuck to the top while the roles scroll by */
 .rs-strip { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 20px 12px 18px; background: linear-gradient(var(--bg) 78%, transparent); }
-.rs-strip__track { position: relative; height: 40px; margin: 0 14px; }
-.rs-strip__track::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; border-radius: 2px; background: #222; }
-.rs-strip__year { position: absolute; top: 26px; transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, 0.3); font-variant-numeric: tabular-nums; pointer-events: none; }
+.rs-strip__track { position: relative; height: 66px; margin: 0 14px 0 104px; }
+.rs-strip__track::before, .rs-strip__track::after { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; border-radius: 2px; background: #222; }
+.rs-strip__track::after { top: 36px; }
+.rs-strip__lane { position: absolute; left: -104px; top: 5px; font-size: 11px; color: rgba(255, 255, 255, 0.45); white-space: nowrap; }
+.rs-strip__lane.is-side { top: 29px; }
+.rs-strip__job.is-side { top: 24px; }
+.rs-strip__job.is-side i { background: none; border: 1.5px solid rgba(255, 255, 255, 0.3); }
+.rs-strip__job.is-side.is-on i { background: var(--c); border-color: var(--c); }
+.rs-strip__year { position: absolute; top: 50px; transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, 0.3); font-variant-numeric: tabular-nums; pointer-events: none; }
 .rs-strip__job { position: absolute; top: 0; height: 26px; display: block; color: #fff; text-decoration: none; }
 .rs-strip__job i { position: absolute; left: 1px; right: 1px; top: 10px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.22); transition: background-color 0.4s var(--ease), height 0.4s var(--ease), top 0.4s var(--ease); }
 .rs-strip__job b { position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translate(-50%, 6px); padding: 4px 8px; border-radius: 6px; background: #fff; color: #111; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.35s var(--ease); }
@@ -102,6 +109,8 @@
   .rs-job__when small { margin: 0; }
   .rs-sec .pf-ch__label { position: static; }
   .rs-learn { grid-template-columns: minmax(0, 1fr); }
+  .rs-strip__track { margin-left: 14px; }
+  .rs-strip__lane { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -16,25 +16,25 @@
   if (!root) return;
 
   const PDF = 'https://drive.google.com/file/d/1DkPLhMT8ySsHna5M7xYUCqnrsxX_Ha30/view?usp=share_link';
-  const EMAIL = 'diogomaiacaetano@icloud.com'; // same address as the rest of the site (the PDF lists his Gmail)
+  const EMAIL = 'diogomaiacaetano@icloud.com';
 
   // ------------------------------------------------------------ the CV (from Resume_DiogoMaiaCaetano.pdf)
   const CV = {
     name: 'Diogo Maia Caetano',
     title: 'Lead Product Designer specialized in Enterprise SaaS and Design Systems',
-    summary: 'Passionate about crafting intuitive user experiences, scalable design systems, and product strategies that bridge business goals with user needs. 10+ years leading end-to-end Product Design, UX/UI Design, prototyping, user research, and interaction design for pharma, retail, and communications platforms. Expert in cross-functional collaboration, stakeholder management, Agile environments, accessibility (WCAG), and delivering measurable impact through human-centered solutions.',
+    summary: 'Passionate about crafting intuitive user experiences, scalable design systems, and product strategies that bridge business goals with user needs. 11+ years leading end-to-end Product Design, UX/UI Design, prototyping, user research, and interaction design for pharma, retail, and communications platforms. Expert in cross-functional collaboration, stakeholder management, Agile environments, accessibility (WCAG), and delivering measurable impact through human-centered solutions.',
     stats: [
-      ['10', '+', 'years leading end-to-end product design'],
+      ['11', '+', 'years leading end-to-end product design'],
       ['200', '+', 'person product org built on a design system he set up'],
       ['5', '', 'design systems and UI kits, from first token to adoption']
     ],
     skills: ['Enterprise SaaS', 'Design Systems', 'Figma', 'Prototyping', 'User Research', 'Usability Testing', 'Interaction Design', 'Wireframing', 'User Flows', 'Responsive Design', 'Accessibility (WCAG)', 'Design Thinking', 'A/B Testing', 'Information Architecture', 'Cross-functional Collaboration', 'Stakeholder Management', 'Agile/Scrum', 'Google Workspace', 'Salesforce', 'Microsoft Integrations'],
     top: 3, // the first skills are the ones he leads with
     jobs: [
-      { id: 'taste-labs', co: 'Taste Labs', role: 'Product Designer', from: '07/2026', to: null, place: 'Remote', logo: 'assets/logos/taste-labs.png', accent: '#ffffff', industry: 'AI',
+      { id: 'taste-labs', co: 'Taste Labs', role: 'Integrated Designer (Critique & Art Direction)', from: '07/2026', to: null, place: 'Remote', logo: 'assets/logos/taste-labs.png', accent: '#ffffff', industry: 'AI',
         story: 'Evaluate AI-generated digital products and visual design outputs, including websites, web apps, presentations, SVG graphics and motion.',
         notes: ['Create detailed prompts and iterative design tasks to test AI model capabilities.', 'Compare and evaluate model outputs using structured design criteria including layout, hierarchy, typography, colour, accessibility, usability and visual execution.', 'Provide structured feedback, ratings and rationales to support model evaluation and improvement.'] },
-      { id: 'astrazeneca', co: 'AstraZeneca', role: 'Product Designer', from: '12/2025', to: '06/2026', place: 'Lisbon, PT', logo: 'assets/logos/astrazeneca.png', accent: '#D7B8FF', industry: 'Pharma', work: 'astrazeneca',
+      { id: 'astrazeneca', co: 'AstraZeneca', role: 'Product Designer', from: '12/2025', to: '06/2026', place: 'Lisbon, PT · Remote', logo: 'assets/logos/astrazeneca.png', accent: '#D7B8FF', industry: 'Pharma', work: 'astrazeneca',
         story: 'Providing design guidance and solutions across multiple pharma industry initiatives, translating complex clinical and operational workflows into clear, human-centred digital experiences.' },
       { id: 'sensei', co: 'Sensei', role: 'Product Designer', from: '05/2025', to: '12/2025', place: 'Lisbon, PT', logo: 'assets/logos/sensei.png', accent: '#E5F28A', industry: 'Retail', work: 'sensei',
         story: 'Led the redesign of the FAST Platform and in-store retail app, spearheading a scalable Design System adopted across all product lines. Enhanced operational efficiency and usability for food retail staff through user-centered research and prototyping.',
@@ -46,7 +46,7 @@
         story: 'Co-created the Feedzai RiskOps Studio and established the company’s flagship Design System as the foundation for a 200+ person product organization. Defined new design principles that improved consistency, scalability, and usability across the risk intelligence platform.',
         proof: 'DS foundation for 200+ person product org' },
       { id: 'outsystems', co: 'OutSystems', role: 'UX/UI Designer', from: '06/2020', to: '12/2020', place: 'Lisbon, PT', logo: 'assets/logos/outsystems.png', accent: '#ffffff' },
-      { id: 'papersoft', co: 'Papersoft', role: 'Senior Product Designer', from: '08/2019', to: '05/2020', place: 'Lisbon, PT', logo: 'assets/logos/papersoft.png', accent: '#00B4E0', work: 'papersoft',
+      { id: 'papersoft', co: 'Papersoft', role: 'Senior Product Designer', from: '08/2019', to: '06/2020', place: 'Lisbon, PT', logo: 'assets/logos/papersoft.png', accent: '#00B4E0', work: 'papersoft',
         story: 'Developed a cohesive UI Kit, unifying design efforts while fostering creativity across teams.' },
       { id: 'apiax', co: 'Apiax', role: 'Product Designer', from: '10/2018', to: '08/2019', place: 'Lisbon, PT', logo: 'assets/logos/apiax.png', accent: '#ffffff', industry: 'RegTech',
         story: 'Developed a cohesive UI Kit, ensuring a unified design language across products.' },

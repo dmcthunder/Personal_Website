@@ -107,3 +107,9 @@
 @media (prefers-reduced-motion: reduce) {
   .rs-skills li, .is-in .rs-skills li { animation: none; }
 }
+
+/* the portfolio opened from a role sits above the resume; while it asks for the password,
+   only the question shows, over the resume */
+.pf.is-stacked { z-index: 60; }
+.pf.is-stacked.is-gated .pf__shell { background: transparent; }
+.pf.is-stacked.is-gated .pf__bar { visibility: hidden; }

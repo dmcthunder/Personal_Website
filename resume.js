@@ -274,10 +274,11 @@
     const j = e.target.closest('[data-rs-jump]');
     if (j) { e.preventDefault(); jump(j.dataset.rsJump); return; }
     const w = e.target.closest('[data-rs-work]');
+    // the portfolio opens on top of the resume: its password asks right here, and closing
+    // either the question or the portfolio lands back on this role
     if (w && window.LandingPortfolio) {
-      const id = w.dataset.rsWork;
-      close(true);
-      window.LandingPortfolio.open(id, document.querySelector('[data-portfolio]'));
+      document.getElementById('pf').classList.add('is-stacked');
+      window.LandingPortfolio.open(w.dataset.rsWork, w);
     }
   });
 
@@ -347,7 +348,7 @@
   }
 
   document.addEventListener('keydown', e => {
-    if (root.hidden) return;
+    if (root.hidden || (window.LandingPortfolio && window.LandingPortfolio.isOpen)) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.key === 'Tab') {
       const f = focusables(shell);

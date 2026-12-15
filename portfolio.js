@@ -1343,7 +1343,8 @@
       stopAll();
       story.innerHTML = '';
       current = -1;
-      if (!(window.LandingModal && window.LandingModal.open)) document.documentElement.classList.remove('modal-open');
+      root.classList.remove('is-stacked');
+      if (!(window.LandingModal && window.LandingModal.open) && !(window.LandingResume && window.LandingResume.isOpen)) document.documentElement.classList.remove('modal-open');
     };
     lockLayer.hidden = true;
     root.classList.remove('is-gated');

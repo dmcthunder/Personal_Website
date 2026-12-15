@@ -45,7 +45,12 @@
       { id: 'feedzai', co: 'Feedzai', role: 'Senior Product Designer', from: '07/2021', to: '12/2022', place: 'Lisbon, PT', logo: 'assets/logos/feedzai.png', accent: '#B9FF8D', industry: 'FinTech', work: 'feedzai',
         story: 'Co-created the Feedzai RiskOps Studio and established the company’s flagship Design System as the foundation for a 200+ person product organization. Defined new design principles that improved consistency, scalability, and usability across the risk intelligence platform.',
         proof: 'DS foundation for 200+ person product org' },
-      { id: 'outsystems', co: 'OutSystems', role: 'UX/UI Designer', from: '06/2020', to: '12/2020', place: 'Lisbon, PT', logo: 'assets/logos/outsystems.png', accent: '#ffffff' },
+      { id: 'outsystems', co: 'OutSystems', role: 'UX/UI Designer', from: '06/2020', to: '12/2020', place: 'Lisbon, PT', logo: 'assets/logos/outsystems.png', accent: '#ffffff',
+        notes: ["Be an advocate for the user experience and user interface design practices in the R&D area, and voice our users' needs to help build a better product;",
+          "Collaborate with cross-functional teams, within an Agile approach, to drive the design process from ideation to product delivery and launch;",
+          "Head user and product research, lead ideation processes, detail end-to-end mockup solutions/prototypes, and drive user testing sessions in iteration for proven great solution;",
+          "Get into our clients' shoes to effectively find issues and draw pragmatic solutions;",
+          "Be driven, flexible and enthusiastic, bringing new inspiring ideas to the teams."] },
       { id: 'papersoft', co: 'Papersoft', role: 'Senior Product Designer', from: '08/2019', to: '06/2020', place: 'Lisbon, PT', logo: 'assets/logos/papersoft.png', accent: '#00B4E0', work: 'papersoft',
         story: 'Developed a cohesive UI Kit, unifying design efforts while fostering creativity across teams.' },
       { id: 'apiax', co: 'Apiax', role: 'Product Designer', from: '10/2018', to: '08/2019', place: 'Lisbon, PT', logo: 'assets/logos/apiax.png', accent: '#ffffff', industry: 'RegTech',
@@ -156,7 +161,7 @@
 
   function chapter(j, n, side) {
     const logo = j.logo ? `<img src="${esc(j.logo)}" alt="" width="48" height="48">` : `<span class="rs-job__mono" aria-hidden="true">${esc(j.co[0])}</span>`;
-    return `<section class="rs-job ${j.story ? '' : 'is-short'} ${side ? 'is-side' : ''}" id="rs-${esc(j.id)}" data-rs-job="${esc(j.id)}" style="--c:${esc(j.accent)}">
+    return `<section class="rs-job ${j.story || j.notes ? '' : 'is-short'} ${side ? 'is-side' : ''}" id="rs-${esc(j.id)}" data-rs-job="${esc(j.id)}" style="--c:${esc(j.accent)}">
         <p class="rs-job__when" data-reveal>
           <small>${pad(n)}</small>
           <b>${esc(label(j.from))} – ${esc(label(j.to))}</b>

@@ -47,8 +47,9 @@
 .rs-job__when small { margin-bottom: 8px; font-size: 12px; color: rgba(255, 255, 255, 0.35); }
 .rs-job__when b { font-weight: 500; color: #fff; }
 .rs-job__co { display: flex; align-items: center; gap: 16px; margin: 0; font-size: clamp(36px, 5vw, 64px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; transition: color 0.5s var(--ease); }
-.rs-job__co img, .rs-job__mono { flex: none; width: 0.75em; height: 0.75em; border-radius: 22%; object-fit: cover; }
-.rs-job__mono { display: grid; place-items: center; background: #222; font-size: 0.4em; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, 0.7); }
+/* every logo the same size, whatever size the name is set in */
+.rs-job__co img, .rs-job__mono { flex: none; width: 48px; height: 48px; border-radius: 11px; object-fit: cover; outline: 1px solid rgba(255, 255, 255, 0.08); outline-offset: -1px; }
+.rs-job__mono { display: grid; place-items: center; background: #222; font-size: 20px; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, 0.7); }
 .rs-job__co em { align-self: center; margin-left: 4px; padding: 6px 12px; border-radius: 100px; background: var(--c); color: #111; font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: 0; }
 .rs-job.is-short .rs-job__co { font-size: clamp(28px, 3.4vw, 44px); }
 .rs-job__role { margin: 14px 0 0; font-size: 18px; font-weight: 500; }
@@ -108,6 +109,7 @@
   .rs-job__when small { margin: 0; }
   .rs-sec .pf-ch__label { position: static; }
   .rs-learn { grid-template-columns: minmax(0, 1fr); }
+  .rs-job__co img, .rs-job__mono { width: 36px; height: 36px; border-radius: 8px; }
   .rs-strip__track { margin-left: 14px; height: calc(var(--rows) * 12px + 26px); }
   .rs-strip__row { top: calc(var(--k) * 12px); height: 12px; }
   .rs-strip__row::before { top: 5px; }

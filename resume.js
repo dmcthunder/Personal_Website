@@ -55,6 +55,8 @@
     ],
     // side projects share the career strip, on a lane of their own (dates and copy from his LinkedIn)
     sides: [
+      { id: 'papertray', co: 'Papertray', role: 'Creator', from: '2026', to: null, place: 'Lisbon, PT · Remote', logo: 'assets/logos/papertray.png', accent: '#4E9EF2', industry: 'Productivity', work: 'papertray',
+        story: 'Papertray is a calm to-do app for you and the people you share your life or work with. Your own lists stay yours; any project or area can be shared, handed off and tracked as a ring.' },
       { id: 'jammin', co: 'Jammin’', role: 'Founder & CEO', from: '10/2024', to: null, place: 'Lisbon, PT · Remote', logo: 'assets/logos/jammin.png', accent: '#FF76A2', industry: 'Music', work: 'jammin',
         story: 'Built and shipped a collaborative music platform from 0→1, letting musicians connect and play together in real time, wherever they are.',
         notes: ['#6 Product of the Day on Product Hunt.', 'Considered one of the most promising startups in Portugal, which earned an invitation to Web Summit 2025.', 'Partnerships with LX Music Network, Music Tech Hub Barcelona and Unicorn Factory.'],
@@ -78,9 +80,10 @@
   const pad = n => String(n).padStart(2, '0');
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const now = new Date();
-  const ym = s => { if (!s) return now.getFullYear() * 12 + now.getMonth(); const [m, y] = s.split('/'); return +y * 12 + (+m - 1); };
-  const label = s => { if (!s) return 'Now'; const [m, y] = s.split('/'); return `${MON[+m - 1]} ${y}`; };
+  const ym = s => { if (!s) return now.getFullYear() * 12 + now.getMonth(); if (!s.includes('/')) return +s * 12; const [m, y] = s.split('/'); return +y * 12 + (+m - 1); };
+  const label = s => { if (!s) return 'Now'; if (!s.includes('/')) return s; const [m, y] = s.split('/'); return `${MON[+m - 1]} ${y}`; };
   function span(j) {
+    if (!j.from.includes('/')) return ''; // only the year is known
     const n = ym(j.to) - ym(j.from) + 1;
     const y = Math.floor(n / 12), m = n % 12;
     return [y ? `${y} yr${y > 1 ? 's' : ''}` : '', m ? `${m} mo${m > 1 ? 's' : ''}` : ''].filter(Boolean).join(' ');
@@ -123,12 +126,19 @@
     const a = Math.min(...all.map(j => ym(j.from))), b = ym(null) + 1, total = b - a;
     const years = [];
     for (let y = Math.ceil(a / 12); y * 12 < b; y++) years.push(y);
+    // side projects that run at the same time stack on rows of their own
+    const ends = [], row = {};
+    CV.sides.slice().sort((x, y) => ym(x.from) - ym(y.from)).forEach(j => {
+      let r = ends.findIndex(e => e < ym(j.from));
+      if (r < 0) r = ends.length;
+      ends[r] = ym(j.to); row[j.id] = r;
+    });
     const bar = side => j => {
       const l = (ym(j.from) - a) / total * 100, w = (ym(j.to) - ym(j.from) + 1) / total * 100;
-      return `<a class="rs-strip__job ${side ? 'is-side' : ''}" href="#resume/${esc(j.id)}" data-rs-jump="${esc(j.id)}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(j.accent)}" aria-label="${esc(j.co)}, ${esc(label(j.from))} to ${esc(label(j.to))}"><i></i><b>${esc(j.co)}</b></a>`;
+      return `<a class="rs-strip__job ${side ? 'is-side' : ''}" href="#resume/${esc(j.id)}" data-rs-jump="${esc(j.id)}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;--c:${esc(j.accent)};--r:${side ? row[j.id] : 0}" aria-label="${esc(j.co)}, ${esc(label(j.from))} to ${esc(label(j.to))}"><i></i><b>${esc(j.co)}</b></a>`;
     };
     return `<nav class="rs-strip" aria-label="Career, oldest to newest">
-        <div class="rs-strip__track">
+        <div class="rs-strip__track" style="--rows:${Math.max(1, ends.length)}">
           <span class="rs-strip__lane">Work</span><span class="rs-strip__lane is-side">On the side</span>
           ${years.map(y => `<span class="rs-strip__year" style="left:${((y * 12 - a) / total * 100).toFixed(2)}%">${y % 2 ? '' : y}</span>`).join('')}
           ${CV.jobs.slice().reverse().map(bar(false)).join('')}

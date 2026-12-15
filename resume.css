@@ -51,7 +51,6 @@
 .rs-job__co img, .rs-job__mono { flex: none; width: 48px; height: 48px; border-radius: 11px; object-fit: cover; outline: 1px solid rgba(255, 255, 255, 0.08); outline-offset: -1px; }
 .rs-job__mono { display: grid; place-items: center; background: #222; font-size: 20px; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, 0.7); }
 .rs-job__co em { align-self: center; margin-left: 4px; padding: 6px 12px; border-radius: 100px; background: var(--c); color: #111; font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: 0; }
-.rs-job.is-short .rs-job__co { font-size: clamp(28px, 3.4vw, 44px); }
 .rs-job__role { margin: 14px 0 0; font-size: 18px; font-weight: 500; }
 .rs-job__role span { font-weight: 400; color: rgba(255, 255, 255, 0.45); }
 .rs-job__story { margin: 24px 0 0; max-width: 60ch; font-size: 17px; line-height: 1.65; color: rgba(255, 255, 255, 0.75); }

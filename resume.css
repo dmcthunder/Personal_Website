@@ -27,7 +27,8 @@
 .rs-strip__track::after { top: 36px; }
 .rs-strip__lane { position: absolute; left: -104px; top: 5px; font-size: 11px; color: rgba(255, 255, 255, 0.45); white-space: nowrap; }
 .rs-strip__lane.is-side { top: 29px; }
-.rs-strip__job.is-side { top: calc(24px + var(--r) * 14px); }
+.rs-strip__job.is-side { top: 24px; }
+.rs-strip__job.is-side.is-on:not(.is-tip):not(:hover) b { opacity: 0; }
 .rs-strip__job.is-side i { background: none; border: 1.5px solid rgba(255, 255, 255, 0.3); }
 .rs-strip__job.is-side.is-on i { background: var(--c); border-color: var(--c); }
 .rs-strip__year { position: absolute; top: calc(36px + var(--rows) * 14px); transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, 0.3); font-variant-numeric: tabular-nums; pointer-events: none; }
